@@ -25,7 +25,7 @@
     </p>
     <p>
         When the local Gateway is not started, the one hosted by Azimutt is used for databases accessible from internet: it receives your database URI and sends back the results, without storing them.
-        If you used the local Gateway for a database, you will be asked before using the hosted one. Databases in a private network are never sent to it.
+        If you used the local Gateway for a database, its URI is sent to the hosted one only if you accept it. Databases in a private network are never sent to it.
     </p>
     <p>
         Here is an overview of the architecture:
@@ -45,7 +45,8 @@
     <%= render "docs/_h2.html", title: "Usage tracking" %>
     <p>
         On azimutt.app, we use <a href="https://posthog.com" target="_blank" rel="noopener noreferrer">PostHog</a> (hosted in Europe) to understand how Azimutt is used and <a href="https://sentry.io" target="_blank" rel="noopener noreferrer">Sentry</a> to detect errors.
-        Sessions are recorded only on public pages, never in the editor, in your settings or in your organizations. URL parameters are removed as they can contain database URIs.
+        Some sessions are recorded, but without your data: what you type is never recorded, and in the editor, your settings and your organizations, all the texts are replaced by stars before leaving your browser.
+        URL parameters are removed as they can contain database URIs.
     </p>
 
     <%= render "docs/_h2.html", title: "Hosting" %>

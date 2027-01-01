@@ -4,13 +4,23 @@
         window.top.location.href // fail in iframe, avoid tracking errors
         !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags group".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
         const withoutParams = value => typeof value === 'string' && /^https?:\/\//.test(value) ? value.split(/[?#]/)[0] : value
+        const privatePage = <%= !assigns[:public_page] %>
+        // attributes can have table names, tokens...
+        const maskAttributeFn = (name, value) => /^(title|id|name|alt|placeholder|value|label|for|content|srcdoc|aria-.*|data-.*|phx-.*)$/i.test(name) ? '***' : withoutParams(value)
         posthog.init('<%= Azimutt.config(:posthog_key) %>',{
             api_host:'<%= Azimutt.config(:posthog_host) %>',
-            // only public pages are recorded, and nothing displayed in the editor is captured
-            disable_session_recording: <%= !assigns[:public_page] %>,
-            autocapture: <%= !assigns[:editor] %>,
-            capture_heatmaps: <%= !assigns[:editor] %>,
-            session_recording: {maskAllInputs: true, maskCapturedNetworkRequestFn: r => ({...r, name: withoutParams(r.name)})},
+            // keep recordings to understand how Azimutt is used, but without the user data: texts are replaced by stars, except on public pages
+            mask_all_text: privatePage,
+            mask_all_element_attributes: privatePage,
+            enable_recording_console_log: false,
+            session_recording: {
+                maskAllInputs: true,
+                blockSelector: 'input[type=file]', // file names are not masked with other inputs
+                ...(privatePage ? {maskTextSelector: '*', maskAttributeFn} : {}),
+                recordHeaders: false,
+                recordBody: false,
+                maskCapturedNetworkRequestFn: r => ({...r, name: withoutParams(r.name), requestHeaders: undefined, requestBody: undefined, responseHeaders: undefined, responseBody: undefined})
+            },
             // remove url params everywhere, they can have database urls with credentials or project tokens
             mask_personal_data_properties: true,
             disable_capture_url_hashes: true,

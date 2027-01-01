@@ -30,6 +30,6 @@
             </script>
         <% end %>
         <script type="text/javascript" src={Routes.static_path(@conn, "/elm/script.js")} />
-        <%= render "_scripts.html", editor: true, conn: @conn, current_user: assigns[:current_user] %>
+        <%= render "_scripts.html", conn: @conn, current_user: assigns[:current_user] %>
     </body>
 </html>
