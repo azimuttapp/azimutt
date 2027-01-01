@@ -201,7 +201,7 @@ export class Backend {
             const gateway_remote = window.gateway_url || ''
             // the url has credentials, don't send it when it's useless or not expected by the user
             if (isHostedGateway(gateway_remote) && isPrivateHost(db.host)) return Promise.reject(`This database is only accessible from your network, please start the local gateway: ${gatewayCommand()}`)
-            if (!allowRemoteGateway(db, gateway_remote)) return Promise.reject(`The local gateway is not accessible anymore, please start it again: ${gatewayCommand()}`)
+            if (!allowRemoteGateway(db, gateway_remote, path === '/schema' || path === '/query')) return Promise.reject(`The local gateway is not accessible anymore, please start it again: ${gatewayCommand()} (or reload the page to use another one)`)
             return Http.getJson(`${gateway_remote}/ping?time=${now}`, GatewayPing, {cache: 'no-store'})
                 .then(_ => Http.postJson(`${gateway_remote}/gateway${path}`, body, zod))
                 .catch(err => Promise.reject(`${gateway_remote.includes('azimutt.app') ? 'Azimutt gateway' : 'Custom gateway'}: ${errorToString(err)}, forgot to start the local gateway? (${gatewayCommand()})`))

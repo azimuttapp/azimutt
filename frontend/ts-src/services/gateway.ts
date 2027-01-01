@@ -25,7 +25,7 @@ export function isPrivateHost(host: string | undefined): boolean {
 // no credentials here, it's stored in the browser
 const databaseId = (db: DatabaseUrlParsed): string => `${db.kind || ''}://${db.host || ''}:${db.port || ''}/${db.db || ''}`
 
-const allowed = new Set<string>() // for the current page only
+const answers = new Map<string, boolean>() // for the current page only
 
 /** Remember databases accessed with the local gateway: users don't expect to have them sent to another one. */
 export function usedLocalGateway(db: DatabaseUrlParsed): void {
@@ -34,12 +34,18 @@ export function usedLocalGateway(db: DatabaseUrlParsed): void {
     if (!ids.includes(id)) writeDatabases([...ids, id].slice(-100))
 }
 
-/** When the local gateway was used for this database, ask before sending its url to another one. */
-export function allowRemoteGateway(db: DatabaseUrlParsed, gateway: string, ask: (message: string) => boolean = m => window.confirm(m)): boolean {
+/**
+ * When the local gateway was used for this database, ask before sending its url to another one.
+ * Ask only once, and only for user actions: not for statistics, they are loaded when moving the mouse.
+ */
+export function allowRemoteGateway(db: DatabaseUrlParsed, gateway: string, userAction: boolean, ask: (message: string) => boolean = m => window.confirm(m)): boolean {
     const id = databaseId(db)
-    if (allowed.has(id) || !readDatabases().includes(id)) return true
+    const answer = answers.get(id)
+    if (answer !== undefined) return answer
+    if (!readDatabases().includes(id)) return true
+    if (!userAction) return false
     const ok = ask(`The local gateway is not accessible anymore.\n\nDo you want to use ${gateway} instead? Your database url, including its credentials, will be sent to it.`)
-    if (ok) allowed.add(id)
+    answers.set(id, ok)
     return ok
 }
 
