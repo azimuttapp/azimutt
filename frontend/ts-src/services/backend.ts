@@ -34,6 +34,7 @@ import {
     LegacyProjectVersion,
     LegacyProjectVisibility,
     LegacyTableStats,
+    parseDatabaseUrl,
     Uuid,
     zodParse,
     zodStringify
@@ -43,6 +44,7 @@ import * as Http from "../utils/http";
 import * as Json from "../utils/json";
 import {Logger} from "./logger";
 import * as jiff from "jiff";
+import {allowRemoteGateway, isHostedGateway, isPrivateHost, usedLocalGateway} from "./gateway";
 
 export class Backend {
     private projects: { [id: LegacyProjectId]: LegacyProjectJson } = {}
@@ -187,14 +189,19 @@ export class Backend {
         }, LegacyColumnStats)
     }
 
-    private gatewayPost = async <Body, Response>(path: string, body: Body, zod: ZodType<Response>): Promise<Response> => {
+    private gatewayPost = async <Body extends {url: DatabaseUrl}, Response>(path: string, body: Body, zod: ZodType<Response>): Promise<Response> => {
         const gateway_local = 'http://localhost:4177'
         const now = Date.now()
+        const db = parseDatabaseUrl(body.url)
         return Http.getJson(`${gateway_local}/ping?time=${now}`, GatewayPing, {cache: 'no-store'}).then(_ => {
+            usedLocalGateway(db)
             return Http.postJson(`${gateway_local}/gateway${path}`, body, zod)
                 .catch(err => Promise.reject(`Local gateway: ${errorToString(err)}`))
         }, _ => {
             const gateway_remote = window.gateway_url || ''
+            // the url has credentials, don't send it when it's useless or not expected by the user
+            if (isHostedGateway(gateway_remote) && isPrivateHost(db.host)) return Promise.reject(`This database is only accessible from your network, please start the local gateway: ${gatewayCommand()}`)
+            if (!allowRemoteGateway(db, gateway_remote)) return Promise.reject(`The local gateway is not accessible anymore, please start it again: ${gatewayCommand()}`)
             return Http.getJson(`${gateway_remote}/ping?time=${now}`, GatewayPing, {cache: 'no-store'})
                 .then(_ => Http.postJson(`${gateway_remote}/gateway${path}`, body, zod))
                 .catch(err => Promise.reject(`${gateway_remote.includes('azimutt.app') ? 'Azimutt gateway' : 'Custom gateway'}: ${errorToString(err)}, forgot to start the local gateway? (${gatewayCommand()})`))
