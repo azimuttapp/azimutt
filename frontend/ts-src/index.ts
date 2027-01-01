@@ -699,6 +699,11 @@ document.addEventListener('keyup', (e: KeyboardEvent) => {
 function removeUrlParams<T extends Sentry.Event>(event: T): T {
     const clean = (url: unknown): unknown => typeof url === 'string' ? url.split(/[?#]/)[0] : url
     if (event.request?.url) event.request.url = clean(event.request.url) as string
+    // error messages can have the database url
+    const hide = (text: string | undefined): string | undefined => text?.replace(/(:\/\/|%3A%2F%2F)[^/?#\s"]{1,120}?(:|%3A)[^\s"]{1,200}(@|%40)/gi, '$1***@')
+    event.message = hide(event.message)
+    event.exception?.values?.forEach(e => e.value = hide(e.value))
+    event.breadcrumbs?.forEach(b => b.message = hide(b.message))
     event.breadcrumbs?.forEach(({data}) => data && ['url', 'from', 'to'].filter(k => k in data).forEach(k => data[k] = clean(data[k])))
     return event
 }

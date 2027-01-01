@@ -217,7 +217,7 @@ defmodule Azimutt.Tracking do
     create_event(
       name,
       nil,
-      details |> remove_url_params(),
+      details |> remove_url_params() |> hide_credentials(),
       maybe_current_user,
       if(maybe_current_user && Organizations.has_member?(organization_id, maybe_current_user), do: organization_id, else: nil),
       if(Projects.can_access?(project_id, maybe_current_user), do: project_id, else: nil)
@@ -229,6 +229,12 @@ defmodule Azimutt.Tracking do
     do: details |> Map.put("$current_url", url |> String.split(["?", "#"]) |> hd())
 
   defp remove_url_params(details), do: details
+
+  @url_credentials ~r'(://|%3A%2F%2F)[^/?#\s"]{1,120}?(:|%3A)[^\s"]{1,200}(@|%40)'i
+  defp hide_credentials(details) when is_map(details),
+    do: details |> Map.new(fn {k, v} -> {k, if(is_binary(v), do: Regex.replace(@url_credentials, v, "\\1***@"), else: v)} end)
+
+  defp hide_credentials(details), do: details
 
   # `organization_id` and `project_id` are nullable
   # FIXME: make this async "fire & forget"
