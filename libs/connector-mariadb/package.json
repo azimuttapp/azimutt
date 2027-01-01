@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "mariadb": "3.4.8"
+    "mariadb": "3.4.9"
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",
