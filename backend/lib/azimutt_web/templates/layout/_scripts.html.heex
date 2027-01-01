@@ -43,6 +43,3 @@
         } catch { /* do nothing on iframe */ }
     </script>
 <% end %>
-<%= if Azimutt.config(:hubspot) && Azimutt.config(:hubspot_id) do %>
-    <script type="text/javascript" id="hs-script-loader" async defer src={"//js.hs-scripts.com/#{Azimutt.config(:hubspot_id)}.js"}></script>
-<% end %>

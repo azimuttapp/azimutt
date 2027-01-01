@@ -208,7 +208,7 @@ At least one of authentication methods should be defined:
     - `BENTO_SECRET_KEY` (required)
 - `STRIPE` (optional): if `true`, allow to purchase plans with [Stripe](https://stripe.com), you probably don't need it ^^
     - `STRIPE_API_KEY` (required): Stripe api key (ex: `sk_live_xxx`)
-    - `STRIPE_WEBHOOK_SIGNING_SECRET` (required): Stripe webhook secret (ex: `whsec_ayZAyKqOLy34UKNeI3eq4icXVWJam0IW`)
+    - `STRIPE_WEBHOOK_SIGNING_SECRET` (required): Stripe webhook secret (ex: `whsec_xxx`)
     - `STRIPE_PRICE_SOLO_MONTHLY` (required): Stripe price for the monthly solo plan (ex: `price_uJINukB78aAbajUQHy6Ra523`)
     - `STRIPE_PRICE_SOLO_YEARLY` (required): Stripe price for the yearly solo plan (ex: `price_uJINukB78aAbajUQHy6Ra523`)
     - `STRIPE_PRICE_TEAM_MONTHLY` (required): Stripe price for the monthly team plan (ex: `price_uJINukB78aAbajUQHy6Ra523`)
@@ -223,7 +223,5 @@ At least one of authentication methods should be defined:
     - `HEROKU_ADDON_ID` (required)
     - `HEROKU_PASSWORD` (required)
     - `HEROKU_SSO_SALT` (required)
-- `HUBSPOT` (optional): if `true`, enable [HubSpot](https://www.hubspot.fr) integration
-    - `HUBSPOT_ID` (required): your HubSpot tracking code id (ex: `483274933`)
 
 **Never share your secrets or keys in public spaces.**
