@@ -24,6 +24,10 @@
         For the database connection, it's different as browsers can't connect to databases, that's why we added the Gateway component and made it easy to launch it locally, keeping again everything local to the user machine.
     </p>
     <p>
+        When the local Gateway is not started, the one hosted by Azimutt is used for databases accessible from internet: it receives your database URI and sends back the results, without storing them.
+        If you used the local Gateway for a database, you will be asked before using the hosted one. Databases in a private network are never sent to it.
+    </p>
+    <p>
         Here is an overview of the architecture:
         <img src={Routes.static_path(@conn, "/images/doc/azimutt-architecture.png")} alt="Azimutt architecture">
     </p>
@@ -36,6 +40,12 @@
             <li><strong>In the project</strong>: anyone having access to the project can access it. Useful to share less sensitive URIs with co-workers, like development databases.</li>
             <li><strong>In memory</strong>: not stored anywhere, just kept in memory. This is the safest, but you will have to enter it at each reload (~ working session).</li>
         </ul>
+    </p>
+
+    <%= render "docs/_h2.html", title: "Usage tracking" %>
+    <p>
+        On azimutt.app, we use <a href="https://posthog.com" target="_blank" rel="noopener noreferrer">PostHog</a> (hosted in Europe) to understand how Azimutt is used and <a href="https://sentry.io" target="_blank" rel="noopener noreferrer">Sentry</a> to detect errors.
+        Sessions are recorded only on public pages, never in the editor, in your settings or in your organizations. URL parameters are removed as they can contain database URIs.
     </p>
 
     <%= render "docs/_h2.html", title: "Hosting" %>

@@ -6,6 +6,10 @@
         const withoutParams = value => typeof value === 'string' && /^https?:\/\//.test(value) ? value.split(/[?#]/)[0] : value
         posthog.init('<%= Azimutt.config(:posthog_key) %>',{
             api_host:'<%= Azimutt.config(:posthog_host) %>',
+            // only public pages are recorded, and nothing displayed in the editor is captured
+            disable_session_recording: <%= !assigns[:public_page] %>,
+            autocapture: <%= !assigns[:editor] %>,
+            capture_heatmaps: <%= !assigns[:editor] %>,
             session_recording: {maskAllInputs: true, maskCapturedNetworkRequestFn: r => ({...r, name: withoutParams(r.name)})},
             // remove url params everywhere, they can have database urls with credentials or project tokens
             mask_personal_data_properties: true,
