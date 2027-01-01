@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@types/webextension-polyfill": "^0.8.3",
-    "esbuild": "^0.14.54",
+    "esbuild": "^0.25.12",
     "esbuild-plugin-copy": "^1.6.0",
     "typescript": "^5.7.2"
   },

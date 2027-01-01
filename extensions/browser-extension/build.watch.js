@@ -3,11 +3,10 @@
 import { copy } from 'esbuild-plugin-copy';
 import * as esbuild from "esbuild";
 
-esbuild.build({
+esbuild.context({
     entryPoints: ['src/background.ts', 'src/appendButton.ts'],
     bundle: true,
     outdir: 'dist',
-    watch: true,
     plugins: [
         copy({
             assets: {
@@ -16,4 +15,4 @@ esbuild.build({
             }
         })
     ]
-}).catch(() => process.exit(1));
+}).then(context => context.watch()).catch(() => process.exit(1));
