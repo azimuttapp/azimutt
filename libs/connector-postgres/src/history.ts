@@ -1,7 +1,7 @@
 import {removeUndefined} from "@azimutt/utils";
 import {ConnectorQueryHistoryOpts, DatabaseQuery, handleError} from "@azimutt/models";
 import {Conn} from "./connect";
-import {getTableColumns, scopeOp, scopeValue} from "./helpers";
+import {getTableColumns, scopeOp, scopeValue, sqlString} from "./helpers";
 
 export type RawQuery = {
     database_id: number
@@ -78,7 +78,7 @@ export const getQueryHistory = (opts: ConnectorQueryHistoryOpts) => async (conn:
 }
 
 function scopeFilter(field: string, value: string | undefined): string {
-    return value ? ` AND ${field} ${scopeOp(value)} '${scopeValue(value)}'` : ''
+    return value ? ` AND ${field} ${scopeOp(value)} ${sqlString(scopeValue(value))}` : ''
 }
 
 function buildQuery(q: RawQuery): DatabaseQuery {

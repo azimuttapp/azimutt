@@ -7,7 +7,7 @@ defmodule AzimuttWeb.Api.CleverCloudController do
 
   # https://www.clever-cloud.com/doc/extend/add-ons-api/#provisioning
   def create(conn, params) do
-    Logger.info("Api.CleverCloudController.create: #{inspect(params)}")
+    Logger.info("Api.CleverCloudController.create: #{params["addon_id"]}")
 
     case CleverCloud.create_resource(params) do
       {:ok, resource} -> conn |> render("show.json", resource: resource, message: "Your Azimutt add-on is now provisioned.")
@@ -17,7 +17,7 @@ defmodule AzimuttWeb.Api.CleverCloudController do
 
   # https://www.clever-cloud.com/doc/extend/add-ons-api/#plan-change
   def update(conn, params) do
-    Logger.info("Api.CleverCloudController.update: #{inspect(params)}")
+    Logger.info("Api.CleverCloudController.update: #{params["resource_id"]}")
     resource_id = params["resource_id"]
     plan = params["plan"]
     now = DateTime.utc_now()
@@ -38,13 +38,13 @@ defmodule AzimuttWeb.Api.CleverCloudController do
   end
 
   def migrations(_conn, params) do
-    Logger.info("Api.CleverCloudController.migrations: #{inspect(params)}")
+    Logger.info("Api.CleverCloudController.migrations: #{params["resource_id"]}")
     :ok
   end
 
   # https://www.clever-cloud.com/doc/extend/add-ons-api/#deprovisioning
   def delete(conn, params) do
-    Logger.info("Api.CleverCloudController.delete: #{inspect(params)}")
+    Logger.info("Api.CleverCloudController.delete: #{params["resource_id"]}")
     resource_id = params["resource_id"]
     now = DateTime.utc_now()
 

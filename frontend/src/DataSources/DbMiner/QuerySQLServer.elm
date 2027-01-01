@@ -1,6 +1,7 @@
 module DataSources.DbMiner.QuerySQLServer exposing (addLimit, exploreColumn, exploreTable, filterTable, findRow, incomingRows, updateColumnType)
 
 import DataSources.DbMiner.DbTypes exposing (FilterOperation(..), FilterOperator(..), IncomingRowsQuery, TableFilter)
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Dict exposing (Dict)
 import Libs.Bool as Bool
 import Libs.List as List
@@ -50,12 +51,12 @@ incomingRows value relations limit =
                                     ""
 
                                 else
-                                    (q.labelCols |> List.map (\( col, _ ) -> formatColumn "s" col) |> List.intersperse "' '" |> String.join " + ") ++ " AS '" ++ labelColName ++ "', "
+                                    (q.labelCols |> List.map (\( col, _ ) -> formatColumn "s" col) |> List.intersperse "' '" |> String.join " + ") ++ " AS " ++ SqlEscape.string labelColName ++ ", "
                                )
-                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, _ ) -> formatColumn "s" col ++ " AS '" ++ (col |> ColumnPath.toString) ++ "'") |> String.join ", ")
+                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, _ ) -> formatColumn "s" col ++ " AS " ++ SqlEscape.string (col |> ColumnPath.toString)) |> String.join ", ")
                             ++ (" FROM " ++ formatTable table ++ " s")
                             ++ (" WHERE " ++ (q.foreignKeys |> List.map (\( fk, _ ) -> formatColumn "s" fk ++ "=" ++ formatValue value) |> String.join " OR "))
-                            ++ (" FOR JSON PATH) AS [" ++ TableId.toString table ++ "]")
+                            ++ (" FOR JSON PATH) AS " ++ SqlEscape.brackets (TableId.toString table))
                     )
                 |> String.join ",\n"
            )
@@ -118,10 +119,10 @@ formatMatcher matches =
 formatTable : TableId -> String
 formatTable ( schema, table ) =
     if schema == "" then
-        "[" ++ table ++ "]"
+        SqlEscape.brackets table
 
     else
-        "[" ++ schema ++ "].[" ++ table ++ "]"
+        SqlEscape.brackets schema ++ "." ++ SqlEscape.brackets table
 
 
 formatColumn : String -> ColumnPath -> String
@@ -130,21 +131,21 @@ formatColumn prefix column =
         baseCol : String
         baseCol =
             if prefix == "" then
-                "[" ++ column.head ++ "]"
+                SqlEscape.brackets column.head
 
             else
-                prefix ++ ".[" ++ column.head ++ "]"
+                prefix ++ "." ++ SqlEscape.brackets column.head
     in
     if List.isEmpty column.tail then
         baseCol
 
     else
-        "JSON_VALUE(" ++ baseCol ++ ", '$." ++ (column.tail |> String.join ".") ++ "')"
+        "JSON_VALUE(" ++ baseCol ++ ", " ++ SqlEscape.string ("$." ++ (column.tail |> String.join ".")) ++ ")"
 
 
 formatColumnAlias : ColumnPath -> SqlFragment
 formatColumnAlias column =
-    "[" ++ (column.tail |> List.last |> Maybe.withDefault column.head) ++ "]"
+    SqlEscape.brackets (column.tail |> List.last |> Maybe.withDefault column.head)
 
 
 formatOperator : FilterOperator -> String
@@ -186,7 +187,7 @@ formatValue : DbValue -> String
 formatValue value =
     case value of
         DbString s ->
-            "'" ++ s ++ "'"
+            SqlEscape.string s
 
         DbInt i ->
             String.fromInt i
@@ -201,4 +202,4 @@ formatValue value =
             "null"
 
         _ ->
-            "'" ++ DbValue.toJson value ++ "'"
+            SqlEscape.string (DbValue.toJson value)

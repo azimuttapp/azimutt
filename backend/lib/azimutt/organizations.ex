@@ -17,6 +17,7 @@ defmodule Azimutt.Organizations do
   alias Azimutt.Tracking
   alias Azimutt.Utils.Enumx
   alias Azimutt.Utils.Result
+  alias Azimutt.Utils.Uuid
 
   def get_organization(id, %User{} = current_user) do
     Organization
@@ -121,9 +122,28 @@ defmodule Azimutt.Organizations do
 
   # Organization members
 
-  def has_member?(%Organization{} = organization, %User{} = current_user) do
+  def has_member?(%Organization{} = organization, %User{} = current_user), do: has_member?(organization.id, current_user)
+
+  def has_member?(organization_id, %User{} = current_user) do
+    Uuid.valid?(organization_id) && organization_id |> member_query(current_user) |> Repo.exists?()
+  end
+
+  defp member_query(organization_id, %User{} = current_user) do
     OrganizationMember
-    |> where([om], om.organization_id == ^organization.id and om.user_id == ^current_user.id)
+    |> where([om], om.organization_id == ^organization_id and om.user_id == ^current_user.id)
+  end
+
+  @doc "Same as `writer?` but reads the role from the database, so `members` don't need to be loaded."
+  def has_writer?(%Organization{} = organization, %User{} = current_user) do
+    OrganizationMember
+    |> where([om], om.organization_id == ^organization.id and om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles())
+    |> Repo.exists?()
+  end
+
+  @doc "Same as `owner?` but reads the role from the database, so `members` don't need to be loaded."
+  def has_owner?(%Organization{} = organization, %User{} = current_user) do
+    OrganizationMember
+    |> where([om], om.organization_id == ^organization.id and om.user_id == ^current_user.id and om.role == ^OrganizationMember.owner())
     |> Repo.exists?()
   end
 
@@ -151,13 +171,31 @@ defmodule Azimutt.Organizations do
 
   def set_member_role(%Organization{} = organization, user_id, role, now, current_user) do
     with {:ok, %OrganizationMember{} = member} <- organization.members |> Enum.filter(fn m -> m.user.id == user_id end) |> Enumx.one(),
-         do: member |> OrganizationMember.update_role_changeset(role, now, current_user) |> Repo.update()
+         do: keep_an_owner(organization, member, role, fn -> member |> OrganizationMember.update_role_changeset(role, now, current_user) |> Repo.update() end)
   end
 
   def remove_member(%Organization{} = organization, user_id) do
     with {:ok, %OrganizationMember{} = member} <- organization.members |> Enum.filter(fn m -> m.user.id == user_id end) |> Enumx.one(),
-         {:ok, _} <- Repo.delete(member),
+         {:ok, _} <- keep_an_owner(organization, member, nil, fn -> Repo.delete(member) end),
          do: {:ok, member}
+  end
+
+  # an organization without owner can't be managed anymore, lock owners to handle concurrent changes
+  defp keep_an_owner(%Organization{} = organization, %OrganizationMember{} = member, new_role, change) do
+    Repo.transaction(fn ->
+      owners =
+        OrganizationMember
+        |> where([om], om.organization_id == ^organization.id and om.role == ^OrganizationMember.owner())
+        |> lock("FOR UPDATE")
+        |> select([om], om.user_id)
+        |> Repo.all()
+
+      if owners == [member.user_id] && new_role != "owner" do
+        Repo.rollback(:last_owner)
+      else
+        change.() |> Result.fold(fn err -> Repo.rollback(err) end, fn res -> res end)
+      end
+    end)
   end
 
   # Organization invitations
@@ -253,11 +291,11 @@ defmodule Azimutt.Organizations do
     end
   end
 
-  def cancel_organization_invitation(id, %User{} = current_user, now) do
+  def cancel_organization_invitation(id, %Organization{} = organization, %User{} = current_user, now) do
     {:ok, invitation} = get_organization_invitation(id)
 
-    # only org members can cancel org invitations
-    if current_user.members |> Enum.find(fn m -> m.organization.id == invitation.organization_id end) do
+    # rights are checked on `organization`, so the invitation must be from it
+    if invitation.organization_id == organization.id do
       Ecto.Multi.new()
       |> Ecto.Multi.update(:cancel_invitation, OrganizationInvitation.cancel_changeset(invitation, current_user, now))
       |> Repo.transaction()

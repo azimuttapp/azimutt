@@ -15,7 +15,10 @@ defmodule AzimuttWeb.Endpoint do
     secure: true
   ]
 
-  socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  # only used by the LiveDashboard, see the router: don't expose it in production
+  if Azimutt.Application.env() in [:dev, :test, :staging] do
+    socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  end
 
   # Serve at "/" the static files from "priv/static" directory.
   #
@@ -27,8 +30,6 @@ defmodule AzimuttWeb.Endpoint do
     gzip: false,
     only:
       ~w(assets blog gallery elm fonts images android-chrome-192x192.png android-chrome-512x512.png apple-touch-icon.png browserconfig.xml favicon.ico favicon-16x16.png favicon-32x32.png mstile-150x150.png robots.txt safari-pinned-tab.svg screenshot.png screenshot-complex.png service-worker.js site.webmanifest)
-
-  plug Plug.Static, at: "/uploads", from: Path.expand('./uploads'), gzip: false
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

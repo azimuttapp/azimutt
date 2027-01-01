@@ -1,7 +1,7 @@
 {
   "name": "azimutt",
   "description": "Export database schema from relational or document databases. Import it to https://azimutt.app",
-  "version": "0.1.39",
+  "version": "0.2.0",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [
@@ -27,6 +27,9 @@
     "exec": "npm run build && node ./out/index.js",
     "dry-publish": "pnpm run build && pnpm test && pnpm pack"
   },
+  "engines": {
+    "node": ">=18.19.0"
+  },
   "dependencies": {
     "@azimutt/gateway": "workspace:^",
     "@azimutt/models": "workspace:^",
@@ -34,7 +37,7 @@
     "chalk": "5.3.0",
     "clear": "0.1.0",
     "commander": "12.1.0",
-    "figlet": "1.7.0",
+    "figlet": "1.13.0",
     "open": "10.1.0",
     "zod": "3.23.8"
   },

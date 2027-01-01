@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-postgres",
   "description": "Connect to PostgreSQL, extract schema, run analysis and queries",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],
@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "pg": "8.12.0",
+    "pg": "8.23.1",
     "postgres-array": "3.0.2"
   },
   "devDependencies": {

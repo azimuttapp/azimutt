@@ -695,12 +695,22 @@ document.addEventListener('keyup', (e: KeyboardEvent) => {
     keyupHoldKey(e)
 })
 
+// they can have database urls with credentials
+function removeUrlParams<T extends Sentry.Event>(event: T): T {
+    const clean = (url: unknown): unknown => typeof url === 'string' ? url.split(/[?#]/)[0] : url
+    if (event.request?.url) event.request.url = clean(event.request.url) as string
+    event.breadcrumbs?.forEach(({data}) => data && ['url', 'from', 'to'].filter(k => k in data).forEach(k => data[k] = clean(data[k])))
+    return event
+}
+
 if (window.sentry_frontend_dsn) {
     Sentry.init({
         dsn: window.sentry_frontend_dsn,
         integrations: [new BrowserTracing()],
         tracesSampleRate: 1.0,
-        ignoreErrors: ['Non-Error promise rejection captured']
+        ignoreErrors: ['Non-Error promise rejection captured'],
+        beforeSend: removeUrlParams,
+        beforeSendTransaction: removeUrlParams
     })
 }
 

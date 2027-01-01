@@ -1,5 +1,6 @@
 module DataSources.DbMiner.QuerySnowflake exposing (addLimit, exploreColumn, exploreTable)
 
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Libs.Regex as Regex
 import Models.Project.ColumnPath exposing (ColumnPath)
 import Models.Project.TableId exposing (TableId)
@@ -37,13 +38,13 @@ addLimit query =
 formatTable : TableId -> String
 formatTable ( schema, table ) =
     if schema == "" then
-        "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes table
 
     else
-        "\"" ++ schema ++ "\"" ++ "." ++ "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes schema ++ "." ++ SqlEscape.doubleQuotes table
 
 
 formatColumn : ColumnPath -> String
 formatColumn column =
     -- FIXME: don't handle https://docs.snowflake.com/en/sql-reference/data-types-semistructured
-    "\"" ++ column.head ++ "\""
+    SqlEscape.doubleQuotes column.head

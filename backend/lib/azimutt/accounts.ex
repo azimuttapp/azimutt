@@ -4,6 +4,8 @@ defmodule Azimutt.Accounts do
   import Ecto.Query, warn: false
   alias Azimutt.Repo
   alias Azimutt.Accounts.{User, UserAuthToken, UserNotifier, UserProfile, UserToken}
+  alias Azimutt.CleverCloud
+  alias Azimutt.Heroku
   alias Azimutt.Organizations
   alias Azimutt.Organizations.OrganizationMember
   alias Azimutt.Tracking
@@ -22,6 +24,35 @@ defmodule Azimutt.Accounts do
     do: Repo.get_by(User, email: email) |> Result.from_nillable()
 
   def get_user_by_email(_email), do: {:error, :not_found}
+
+  @doc """
+  Get the user to log in for an add-on SSO (Heroku or Clever Cloud).
+
+  The account has to be created from this same resource, or the user has to be already logged in.
+  """
+  def get_user_for_sso(provider, resource_id, email, maybe_current_user) do
+    get_user_by_email(email)
+    |> Result.filter(
+      fn user ->
+        same_user = maybe_current_user != nil && maybe_current_user.id == user.id
+        same_resource = user.provider == provider && (user.provider_data || %{})["resource_id"] == resource_id
+        same_user || (!user.is_admin && (same_resource || already_sso_member?(provider, resource_id, user)))
+      end,
+      :sso_login_required
+    )
+  end
+
+  # members of the add-on organization at this date keep their direct access
+  @sso_members_until ~U[2027-01-02 00:00:00Z]
+  defp already_sso_member?(provider, resource_id, %User{} = user) do
+    resource = %{"clever_cloud" => CleverCloud.Resource, "heroku" => Heroku.Resource}[provider]
+
+    resource
+    |> join(:inner, [r], m in OrganizationMember, on: m.organization_id == r.organization_id)
+    |> where([r, m], r.id == ^resource_id and is_nil(r.deleted_at) and m.user_id == ^user.id)
+    |> where([r, m], r.created_at < ^@sso_members_until and m.created_at < ^@sso_members_until)
+    |> Repo.exists?()
+  end
 
   def get_user_by_email_and_password(email, password) when is_binary(email) and is_binary(password) do
     get_user_by_email(email)
@@ -140,9 +171,11 @@ defmodule Azimutt.Accounts do
 
   defp create_or_update_profile_organization(%UserProfile{} = profile, attrs) do
     orga_attrs = attrs["team_organization"]
+    # never trust an organization id coming from the form
+    attrs = attrs |> Map.delete("team_organization_id")
 
     if orga_attrs["create"] == "true" && orga_attrs["name"] != "" do
-      if profile.team_organization do
+      if profile.team_organization && Organizations.has_owner?(profile.team_organization, profile.user) do
         Organizations.update_organization(orga_attrs, profile.team_organization, profile.user)
       else
         Organizations.create_non_personal_organization(orga_attrs |> Map.put("logo", Faker.Avatar.image_url()), profile.user)
@@ -256,9 +289,10 @@ defmodule Azimutt.Accounts do
     end
   end
 
-  def remove_user_password(%User{} = user, now) do
+  def remove_user_password(%User{} = user, current_password, now) do
     user
     |> User.remove_password_changeset()
+    |> User.validate_current_password(current_password)
     |> User.update_changeset(now)
     |> Repo.update()
   end
@@ -270,7 +304,42 @@ defmodule Azimutt.Accounts do
     |> Repo.update()
   end
 
+  @doc """
+  Link a provider to a user found by email, the provider must have verified this email.
+
+  If the account email was never confirmed, someone else may have created it: remove every existing access before linking.
+  """
+  def link_user_provider(%User{} = user, attrs, now) do
+    cond do
+      # keep the link with the add-on, otherwise its SSO would not work anymore
+      user.confirmed_at && user.provider in ["heroku", "clever_cloud"] -> {:ok, user}
+      user.confirmed_at -> set_user_provider(user, attrs, now)
+      true -> confirm_with_provider(user, attrs, now)
+    end
+  end
+
+  defp confirm_with_provider(%User{} = user, attrs, now) do
+    changeset =
+      user
+      |> User.provider_changeset(attrs)
+      |> Ecto.Changeset.put_change(:hashed_password, nil)
+      |> User.confirm_changeset(now)
+      |> User.update_changeset(now)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:user, changeset)
+    |> Ecto.Multi.delete_all(:tokens, UserToken.user_and_contexts_query(user, :all))
+    |> Ecto.Multi.update_all(:auth_tokens, active_auth_tokens_query(user), set: [deleted_at: now])
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{user: user}} -> {:ok, user}
+      {:error, _, err, _} -> {:error, err}
+    end
+  end
+
   ## Auth tokens
+
+  defp active_auth_tokens_query(%User{} = user), do: UserAuthToken |> where([t], t.user_id == ^user.id and is_nil(t.deleted_at))
 
   def list_auth_tokens(%User{} = current_user, now) do
     UserAuthToken
@@ -394,6 +463,7 @@ defmodule Azimutt.Accounts do
     Ecto.Multi.new()
     |> Ecto.Multi.update(:user, User.password_changeset(user, attrs))
     |> Ecto.Multi.delete_all(:tokens, UserToken.user_and_contexts_query(user, :all))
+    |> Ecto.Multi.update_all(:auth_tokens, active_auth_tokens_query(user), set: [deleted_at: DateTime.utc_now()])
     |> Repo.transaction()
     |> case do
       {:ok, %{user: user}} -> {:ok, user}

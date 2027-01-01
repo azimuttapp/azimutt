@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-mariadb",
   "description": "Connect to MariaDB, extract schema, run analysis and queries",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],
@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "mariadb": "3.3.1"
+    "mariadb": "3.4.8"
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",

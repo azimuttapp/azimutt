@@ -12,7 +12,7 @@ import {
 
 export async function connect<T>(application: string, url: DatabaseUrlParsed, exec: (c: Conn) => Promise<T>, opts: ConnectorDefaultOpts): Promise<T> {
     const connection: Connection = await mariadb.createConnection(buildConfig(application, url))
-        .catch(_ => mariadb.createConnection(url.full))
+        .catch(_ => mariadb.createConnection(enableSsl(url.full)))
         .catch(err => Promise.reject(connectionError(err)))
     let queryCpt = 1
     const conn: Conn = {
@@ -74,6 +74,11 @@ function buildConfig(application: string, url: DatabaseUrlParsed): ConnectionCon
         bigIntAsNumber: true,
         // ssl
     }
+}
+
+// the driver only enables TLS with `ssl=true`, it used to accept any value (ex: `ssl=1`, `ssl=require` or `ssl={"rejectUnauthorized":false}`)
+export function enableSsl(url: string): string {
+    return url.replace(/([?&]ssl=)([^&]*)/i, (all, key, value) => ['', '0', 'false'].includes(value.toLowerCase()) ? all : `${key}true`)
 }
 
 function connectionError(err: AnyError): AnyError {

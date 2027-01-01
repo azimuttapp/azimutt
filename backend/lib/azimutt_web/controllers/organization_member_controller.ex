@@ -57,7 +57,7 @@ defmodule AzimuttWeb.OrganizationMemberController do
     {:ok, %Organization{} = organization} = Organizations.get_organization(org_id, current_user)
 
     for_owners(conn, organization, current_user, fn ->
-      case Organizations.cancel_organization_invitation(invitation_id, current_user, now) do
+      case Organizations.cancel_organization_invitation(invitation_id, organization, current_user, now) do
         {:ok, invitation} ->
           conn
           |> put_flash(:info, "Canceled #{invitation.sent_to} invitation to #{invitation.organization.name}")
@@ -80,8 +80,10 @@ defmodule AzimuttWeb.OrganizationMemberController do
 
     for_owners(conn, organization, current_user, fn ->
       with_feature(conn, organization, plan, Azimutt.features().user_rights, fn ->
-        with {:ok, %OrganizationMember{} = _member} <- Organizations.set_member_role(organization, user_id, role, now, current_user) do
-          conn |> redirect(to: Routes.organization_member_path(conn, :index, organization))
+        case Organizations.set_member_role(organization, user_id, role, now, current_user) do
+          {:ok, %OrganizationMember{}} -> conn |> redirect(to: Routes.organization_member_path(conn, :index, organization))
+          {:error, :last_owner} -> conn |> last_owner_error(organization)
+          err -> err
         end
       end)
     end)
@@ -92,19 +94,32 @@ defmodule AzimuttWeb.OrganizationMemberController do
     {:ok, %Organization{} = organization} = Organizations.get_organization(org_id, current_user)
 
     for_owners(conn, organization, current_user, fn ->
-      with {:ok, %OrganizationMember{} = member} <- Organizations.remove_member(organization, user_id) do
+      case Organizations.remove_member(organization, user_id) do
         # TODO: send email to removed user
-        if member.user.id == current_user.id do
-          conn
-          |> put_flash(:info, "Successfully leaved #{organization.name}.")
-          |> redirect(to: Routes.user_dashboard_path(conn, :index))
-        else
-          conn
-          |> put_flash(:info, "Successfully removed #{member.user.name} from #{organization.name}.")
-          |> redirect(to: Routes.organization_member_path(conn, :index, organization))
-        end
+        {:ok, %OrganizationMember{} = member} ->
+          if member.user.id == current_user.id do
+            conn
+            |> put_flash(:info, "Successfully leaved #{organization.name}.")
+            |> redirect(to: Routes.user_dashboard_path(conn, :index))
+          else
+            conn
+            |> put_flash(:info, "Successfully removed #{member.user.name} from #{organization.name}.")
+            |> redirect(to: Routes.organization_member_path(conn, :index, organization))
+          end
+
+        {:error, :last_owner} ->
+          conn |> last_owner_error(organization)
+
+        err ->
+          err
       end
     end)
+  end
+
+  defp last_owner_error(conn, organization) do
+    conn
+    |> put_flash(:error, "#{organization.name} needs at least one owner, give this role to someone else before.")
+    |> redirect(to: Routes.organization_member_path(conn, :index, organization))
   end
 
   defp render_index(conn, organization, plan, changeset) do

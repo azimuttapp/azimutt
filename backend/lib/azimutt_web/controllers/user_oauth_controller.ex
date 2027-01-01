@@ -46,19 +46,25 @@ defmodule AzimuttWeb.UserOauthController do
       description: user["bio"]
     }
 
+    previous = Accounts.get_user_by_email(email_address) |> Result.or_else(nil)
+
     # FIXME: create a unique key (provider, provider_uid) => needs heroku provider_uid
     Accounts.get_user_by_provider(provider, provider_uid)
-    |> Result.flat_map_error(fn _ -> Accounts.get_user_by_email(user_params[:email]) end)
     |> Result.tap(fn user -> user |> Accounts.set_user_provider(user_params, now) end)
-    |> Result.flat_map_error(fn _ ->
-      Accounts.register_github_user(user_params, profile_params, UserAuth.get_attribution(conn), now)
-      |> Result.tap(fn user ->
-        if !user.confirmed_at, do: Accounts.send_email_confirmation(user, &Routes.user_confirmation_url(conn, :confirm, &1))
-      end)
-    end)
+    |> Result.flat_map_error(fn _ -> link_by_email(user_params, email_verified, now) end)
+    |> case do
+      {:error, :not_found} ->
+        Accounts.register_github_user(user_params, profile_params, UserAuth.get_attribution(conn), now)
+        |> Result.tap(fn user ->
+          if !user.confirmed_at, do: Accounts.send_email_confirmation(user, &Routes.user_confirmation_url(conn, :confirm, &1))
+        end)
+
+      result ->
+        result
+    end
     |> case do
       {:ok, user} ->
-        UserAuth.login_user_and_redirect(conn, user, provider)
+        conn |> warn_password_removed(previous, user) |> UserAuth.login_user_and_redirect(user, provider)
 
       # registration failed: show the actual reason instead of crashing (ex: Stripe customer creation failing)
       {:error, err} ->
@@ -71,6 +77,29 @@ defmodule AzimuttWeb.UserOauthController do
     Logger.error("Unhandled auth callback: #{inspect(params)}")
     conn |> put_flash(:error, "Authentication failed") |> redirect(to: Routes.website_path(conn, :index))
   end
+
+  defp warn_password_removed(conn, previous, user) do
+    if previous && previous.id == user.id && previous.hashed_password && !user.hashed_password do
+      # the editor doesn't show flash messages, so go to the dashboard instead of the requested page
+      conn
+      |> delete_session(:user_return_to)
+      |> put_flash(
+        :warn,
+        "Your email was not confirmed: GitHub confirmed it, and your previous password and API tokens were removed for your security. You can set new ones in your settings."
+      )
+    else
+      conn
+    end
+  end
+
+  # an existing account can be used only if the provider verified the email
+  defp link_by_email(user_params, email_verified, now) do
+    Accounts.get_user_by_email(user_params[:email])
+    |> Result.flat_map(fn user -> if email_verified, do: Accounts.link_user_provider(user, user_params, now), else: {:error, :email_not_verified} end)
+  end
+
+  defp error_message(:email_not_verified),
+    do: "An Azimutt account already exists with this email, please verify it on GitHub or login with your password."
 
   defp error_message({kind, message}) when kind in [:stripe, :organization],
     do: "#{message}. Your account was not created, please retry in a few minutes or contact #{Azimutt.config(:support_email)} if it persists."

@@ -9,7 +9,12 @@ defmodule AzimuttWeb.Router do
     plug(:fetch_session)
     plug(:fetch_live_flash)
     plug(:put_root_layout, {AzimuttWeb.LayoutView, :root_hfull})
-    plug(:put_secure_browser_headers)
+
+    plug(:put_secure_browser_headers, %{
+      "content-security-policy" => "base-uri 'self'; object-src 'none'",
+      "referrer-policy" => "strict-origin-when-cross-origin"
+    })
+
     plug(:fetch_current_user)
     plug(:fetch_clever_cloud_resource)
     plug(:fetch_heroku_resource)
@@ -25,7 +30,9 @@ defmodule AzimuttWeb.Router do
     plug(CORSPlug)
     plug(:accepts, ["json"])
     plug(:fetch_session)
-    plug(:fetch_current_user)
+    plug(:fetch_current_user, auth_token: true)
+    plug(:protect_api_from_forgery)
+    plug(:ignore_unconfirmed_user)
     plug(:fetch_clever_cloud_resource)
     plug(:fetch_heroku_resource)
   end
@@ -225,7 +232,11 @@ defmodule AzimuttWeb.Router do
     resources("/events", Admin.EventController, param: "event_id", only: [:index, :show])
   end
 
+  # params override the Swagger UI configuration, including the displayed specification
+  pipeline(:no_query_params, do: plug(:remove_query_params))
+
   scope "/api/v1/swagger" do
+    pipe_through([:no_query_params])
     forward("/", PhoenixSwagger.Plug.SwaggerUI, otp_app: :azimutt, swagger_file: "swagger.json")
   end
 
@@ -294,6 +305,9 @@ defmodule AzimuttWeb.Router do
       forward("/mailbox", Plug.Swoosh.MailboxPreview)
     end
   end
+
+  defp remove_query_params(%{query_string: ""} = conn, _opts), do: conn
+  defp remove_query_params(conn, _opts), do: conn |> Phoenix.Controller.redirect(to: conn.request_path) |> halt()
 
   def swagger_info do
     %{

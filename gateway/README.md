@@ -16,6 +16,10 @@ The other way is to use the [desktop app](../extensions/desktop) for this, keepi
 
 Loaded from `.env` file, with schema validation
 
+- `CORS_ALLOW_ORIGIN`: websites allowed to use the gateway, separated with a comma: an origin (`https://azimutt.app`), a host (`localhost`, any protocol & port) or `*` for all. Requests from other websites are refused.
+- `ALLOWED_HOSTS`: hosts the gateway can be called with, separated with a comma. Set it for local gateways.
+- `BLOCK_PRIVATE_NETWORKS`: set it to `true` to refuse databases in private networks (loopback included). Use it for gateways open to everyone, not when the gateway is there to access your private databases.
+
 
 ## Backend API Development
 

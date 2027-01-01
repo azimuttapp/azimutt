@@ -3,12 +3,29 @@ defmodule Azimutt.Application do
   # for more information on OTP Applications
   @moduledoc false
   use Application
+  require Logger
   alias Azimutt.Admin
   alias Azimutt.Services.CockpitSrv
   alias Azimutt.Utils.Uuid
 
   def env do
     Application.fetch_env!(:azimutt, :environment)
+  end
+
+  @doc """
+  Run a call to an external service without waiting for it: users should not wait when it's slow or not reachable.
+  It can be skipped when there are already too many of them.
+  """
+  def run_in_background(fun) do
+    # synchronous in tests, to keep access to the database sandbox
+    if env() == :test do
+      fun.()
+    else
+      with {:error, err} <- Task.Supervisor.start_child(Azimutt.TaskSupervisor, fun),
+           do: Logger.warning("Background call skipped: #{inspect(err)}")
+    end
+
+    :ok
   end
 
   @impl true
@@ -20,6 +37,8 @@ defmodule Azimutt.Application do
       AzimuttWeb.Telemetry,
       # Start the PubSub system
       {Phoenix.PubSub, name: Azimutt.PubSub},
+      # Start background calls to external services
+      {Task.Supervisor, name: Azimutt.TaskSupervisor, max_children: 100},
       # Start the Endpoint (http/https)
       AzimuttWeb.Endpoint
       # Start a worker by calling: Azimutt.Worker.start_link(arg)

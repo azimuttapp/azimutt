@@ -1,5 +1,5 @@
 import {describe, test} from "@jest/globals";
-import {Connection, ConnectionOptions, createConnection, SnowflakeError, Statement} from "snowflake-sdk";
+import {Connection, ConnectionOptions, createConnection, SnowflakeError, RowStatement} from "snowflake-sdk";
 import {parseDatabaseUrl} from "@azimutt/models";
 import {connect} from "./connect";
 import {execQuery} from "./query";
@@ -54,7 +54,7 @@ describe('connect', () => {
             }))
             await new Promise((resolve, reject) => connection.execute({
                 sqlText: query,
-                complete: (err: SnowflakeError | undefined, stmt: Statement, rows: any[] | undefined) => {
+                complete: (err: SnowflakeError | undefined, stmt: RowStatement, rows: any[] | undefined) => {
                     if (err) {
                         console.log('Unable to execute', err)
                         reject(err)

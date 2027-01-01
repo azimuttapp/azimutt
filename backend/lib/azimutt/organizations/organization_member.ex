@@ -20,6 +20,8 @@ defmodule Azimutt.Organizations.OrganizationMember do
   def owner, do: :owner
   def writer, do: :writer
   def reader, do: :reader
+  @doc "Roles allowed to change projects"
+  def write_roles, do: [:owner, :writer]
   def roles, do: [Owner: OrganizationMember.owner(), Writer: OrganizationMember.writer(), Reader: OrganizationMember.reader()]
 
   @doc false
@@ -34,7 +36,7 @@ defmodule Azimutt.Organizations.OrganizationMember do
   @doc false
   def new_member_changeset(organization_id, %User{} = current_user, role) do
     %OrganizationMember{}
-    |> cast(%{role: if(is_binary(role), do: role, else: OrganizationMember.owner())}, [:role])
+    |> cast(%{role: role || OrganizationMember.owner()}, [:role])
     |> put_assoc(:user, current_user)
     |> put_change(:organization_id, organization_id)
     |> put_assoc(:created_by, current_user)
@@ -43,8 +45,8 @@ defmodule Azimutt.Organizations.OrganizationMember do
 
   def update_role_changeset(%OrganizationMember{} = member, role, now, %User{} = current_user) do
     member
-    |> cast(%{}, [])
-    |> put_change(:role, String.to_atom(role))
+    |> cast(%{role: role}, [:role])
+    |> validate_required([:role])
     |> put_change(:updated_at, now)
     |> put_change(:updated_by_id, current_user.id)
   end

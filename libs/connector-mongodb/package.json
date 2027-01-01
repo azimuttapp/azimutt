@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-mongodb",
   "description": "Connect to MongoDB, extract schema, run analysis and queries",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],
@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "mongodb": "6.8.0"
+    "mongodb": "6.22.0"
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",

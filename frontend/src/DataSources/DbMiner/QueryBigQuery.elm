@@ -1,5 +1,6 @@
 module DataSources.DbMiner.QueryBigQuery exposing (addLimit, exploreColumn, exploreTable)
 
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Libs.Regex as Regex
 import Models.Project.ColumnPath exposing (ColumnPath)
 import Models.Project.TableId exposing (TableId)
@@ -37,12 +38,12 @@ addLimit query =
 formatTable : TableId -> String
 formatTable ( schema, table ) =
     if schema == "" then
-        "`" ++ table ++ "`"
+        SqlEscape.backticksBackslash table
 
     else
-        "`" ++ schema ++ "`" ++ "." ++ "`" ++ table ++ "`"
+        SqlEscape.backticksBackslash schema ++ "." ++ SqlEscape.backticksBackslash table
 
 
 formatColumn : ColumnPath -> String
 formatColumn column =
-    "`" ++ column.head ++ "`"
+    SqlEscape.backticksBackslash column.head

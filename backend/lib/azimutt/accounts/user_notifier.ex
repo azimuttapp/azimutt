@@ -37,10 +37,23 @@ defmodule Azimutt.Accounts.UserNotifier do
   end
 
   def send_email_update(user, previous_email, url) do
+    # best effort: the update has to be confirmed from the new address anyway
     deliver(previous_email, "Email update request", """
     Hi #{user.name},
 
     We got a request to change your Azimutt account email to #{user.email}
+    It will be effective once confirmed from this new address.
+
+    If you didn't request this change, please update your password and contact #{Azimutt.config(:support_email)}.
+
+    Happy database hunting,
+    Loïc from Azimutt
+    """)
+
+    deliver(user.email, "Please confirm your new email", """
+    Hi #{user.name},
+
+    We got a request to use this address for your Azimutt account.
     You can confirm this change by visiting the URL below:
 
     #{url}

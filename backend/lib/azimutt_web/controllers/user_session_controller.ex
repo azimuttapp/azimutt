@@ -25,6 +25,20 @@ defmodule AzimuttWeb.UserSessionController do
 
   # a trick to redirect to the specified url after login
   def redirect_to(conn, %{"url" => url}) do
-    conn |> redirect(external: url)
+    conn |> redirect(to: local_path(conn, url) || Routes.user_dashboard_path(conn, :index))
   end
+
+  # keep only the path of urls targeting this instance, to not redirect users to an external website
+  defp local_path(conn, url) when is_binary(url) do
+    with {:ok, uri} <- URI.new(url),
+         true <- uri.host in [nil, conn.host, AzimuttWeb.Endpoint.host()],
+         path = uri.path || "/",
+         true <- String.starts_with?(path, "/") && !String.starts_with?(path, "//") && !String.contains?(path, "\\") do
+      %URI{path: path, query: uri.query, fragment: uri.fragment} |> URI.to_string()
+    else
+      _ -> nil
+    end
+  end
+
+  defp local_path(_conn, _url), do: nil
 end

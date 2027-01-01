@@ -1,7 +1,7 @@
-import {describe, test} from "@jest/globals";
+import {describe, expect, test} from "@jest/globals";
 import * as mariadb from "mariadb";
 import {parseDatabaseUrl} from "@azimutt/models";
-import {connect} from "./connect";
+import {connect, enableSsl} from "./connect";
 import {execQuery} from "./query";
 import {application, logger} from "./constants.test";
 
@@ -36,5 +36,17 @@ describe('connect', () => {
         } finally {
             await connection.end()
         }
+    })
+})
+
+describe('enableSsl', () => {
+    test('enables TLS as with the previous driver', () => {
+        expect(enableSsl('mariadb://u:p@h/db?ssl=1&a=b')).toEqual('mariadb://u:p@h/db?ssl=true&a=b')
+        expect(enableSsl('mariadb://u:p@h/db?a=b&ssl=require')).toEqual('mariadb://u:p@h/db?a=b&ssl=true')
+        expect(enableSsl('mariadb://u:p@h/db?ssl={"rejectUnauthorized":false}')).toEqual('mariadb://u:p@h/db?ssl=true')
+    })
+    test('accepts upper case', () => expect(enableSsl('mariadb://u:p@h/db?ssl=TRUE')).toEqual('mariadb://u:p@h/db?ssl=true'))
+    test('keeps other urls', () => {
+        for (const params of ['', '?ssl=true', '?ssl=false', '?ssl=0', '?a=b']) expect(enableSsl(`mariadb://u:p@h/db${params}`)).toEqual(`mariadb://u:p@h/db${params}`)
     })
 })

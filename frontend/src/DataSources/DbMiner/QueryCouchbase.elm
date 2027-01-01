@@ -1,5 +1,6 @@
 module DataSources.DbMiner.QueryCouchbase exposing (exploreColumn, exploreTable)
 
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Libs.List as List
 import Libs.Maybe as Maybe
 import Models.Project.ColumnPath exposing (ColumnPath)
@@ -21,7 +22,7 @@ exploreTable ( schema, table ) =
 
         whereClause : String
         whereClause =
-            filter |> Maybe.mapOrElse (\( field, value ) -> "\nWHERE " ++ field ++ "='" ++ value ++ "'") ""
+            filter |> Maybe.mapOrElse (\( field, value ) -> "\nWHERE " ++ shouldEscape field ++ "=" ++ SqlEscape.stringBackslash value) ""
     in
     "SELECT " ++ shouldEscape collection ++ ".*\nFROM " ++ collectionRef schema collection ++ whereClause ++ "\nLIMIT 100;\n"
 
@@ -34,9 +35,9 @@ exploreColumn ( schema, table ) column =
 
         whereClause : String
         whereClause =
-            filter |> Maybe.mapOrElse (\( field, value ) -> "\nWHERE " ++ field ++ "='" ++ value ++ "'") ""
+            filter |> Maybe.mapOrElse (\( field, value ) -> "\nWHERE " ++ shouldEscape field ++ "=" ++ SqlEscape.stringBackslash value) ""
     in
-    "SELECT\n  " ++ shouldEscape collection ++ "." ++ column.head ++ ",\n  COUNT(*) as count\nFROM " ++ collectionRef schema collection ++ whereClause ++ "\nGROUP BY " ++ column.head ++ "\nORDER BY count DESC\nLIMIT 100;\n"
+    "SELECT\n  " ++ shouldEscape collection ++ "." ++ shouldEscape column.head ++ ",\n  COUNT(*) as count\nFROM " ++ collectionRef schema collection ++ whereClause ++ "\nGROUP BY " ++ shouldEscape column.head ++ "\nORDER BY count DESC\nLIMIT 100;\n"
 
 
 
@@ -64,8 +65,4 @@ collectionRef schema table =
 
 shouldEscape : String -> String
 shouldEscape v =
-    if (v |> String.contains "-") || (v |> String.contains " ") then
-        "`" ++ v ++ "`"
-
-    else
-        v
+    v |> SqlEscape.whenNeeded SqlEscape.backticks

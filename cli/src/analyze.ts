@@ -254,7 +254,8 @@ async function writeHtmlReport(folder: string, report: AnalyzeReport, stats: Ana
     let html = await fileRead('./resources/report.html')
     html = html.replace(
         '<script id="data"></script>',
-        `<script id="data">const __REPORT__ = ${JSON.stringify(reportResult)}</script>`
+        // use a function to not interpret `$` patterns & escape `<` to not close the script
+        () => `<script id="data">const __REPORT__ = ${JSON.stringify(reportResult).replaceAll('<', '\\u003c')}</script>`
     )
     await fileWrite(path, html)
     logger.log(`Analysis report written to ${path}`)

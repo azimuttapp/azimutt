@@ -169,7 +169,14 @@
                         <dd class="mt-1 flex text-sm text-gray-900 sm:col-span-2 sm:mt-0">
                             <span class="flex-grow"><%= method.id %></span>
                             <span class="ml-4 flex-shrink-0">
+                                <%= if method.provider == "password" do %>
+                                <.form let={f} for={:password_removal} action={Routes.user_settings_path(@conn, :remove_provider, method.provider)} method="delete" class="flex space-x-2">
+                                    <%= password_input f, :current_password, name: "current_password", id: "remove_current_password", placeholder: "Current password", required: true, class: "block rounded-md border-0 px-3 py-1.5 shadow-sm ring-1 ring-inset ring-gray-300 sm:text-sm" %>
+                                    <%= submit "Remove", title: "Remove password auth", class: "inline-flex justify-center rounded-md bg-gray-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-700" %>
+                                </.form>
+                                <% else %>
                                 <%= link "Remove", title: "Remove #{method.provider} auth", to: Routes.user_settings_path(@conn, :remove_provider, method.provider), method: :delete, class: "inline-flex justify-center rounded-md bg-gray-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" %>
+                                <% end %>
                             </span>
                         </dd>
                     </div>
@@ -185,7 +192,7 @@
             <h2 id="auth-tokens-social-heading" class="text-lg font-medium leading-6 text-gray-900">Your authentication tokens</h2>
             <p class="text-sm text-gray-500">
                 Authentication tokens allows to identify you without a password.
-                This is useful for API calls to avoid the login/password flow, send them in your request in `auth-token` parameter, and it will grant you your accesses.
+                This is useful for API calls to avoid the login/password flow, send them in your request in the `auth-token` header, and it will grant you your accesses.
             </p>
             <div class="mt-3 -space-y-px">
                 <%= for {token, index} <- Enum.with_index(@auth_tokens) do %>

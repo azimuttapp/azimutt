@@ -43,7 +43,7 @@
                 avatar: '<%= user.avatar %>',
                 github: '<%= user.github_username %>',
                 twitter: '<%= user.twitter_username %>',
-                data: JSON.parse('<%= raw if(user.data, do: user.data |> Map.from_struct() |> Jason.encode!(), else: "{}") %>'),
+                data: <%= js_value(if(user.data, do: user.data |> Map.from_struct(), else: %{})) %>,
                 is_admin: '<%= if(user.is_admin, do: "true", else: "null") %>' === 'true',
                 created_at: '<%= user.created_at %>'
             }, {
@@ -56,7 +56,7 @@
                 plan: '<%= @plan.id %>',
                 members: parseInt('<%= length(@organization.members) %>'),
                 projects: parseInt('<%= length(@projects) %>'),
-                data: JSON.parse('<%= raw if(@organization.data, do: @organization.data |> Map.from_struct() |> Jason.encode!(), else: "{}") %>'),
+                data: <%= js_value(if(@organization.data, do: @organization.data |> Map.from_struct(), else: %{})) %>,
                 is_personal: '<%= if(@organization.is_personal, do: "true", else: "null") %>' === 'true',
                 created_at: '<%= @organization.created_at %>'
             }],

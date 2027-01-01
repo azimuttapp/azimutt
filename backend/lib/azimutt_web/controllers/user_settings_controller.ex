@@ -32,7 +32,7 @@ defmodule AzimuttWeb.UserSettingsController do
           Accounts.send_email_update(user, current_user.email, &Routes.user_settings_url(conn, :confirm_update_email, &1))
           |> Result.fold(
             fn _ -> {:error, "Error while sending you the email, please contact #{Azimutt.config(:support_email)}"} end,
-            fn _ -> {:info, "Email sent at your current address, click on the link to confirm your email change."} end
+            fn _ -> {:info, "Email sent at your new address, click on the link to confirm your email change."} end
           )
 
         conn |> put_flash(flash_kind, flash_message) |> redirect(to: Routes.user_settings_path(conn, :show))
@@ -87,17 +87,20 @@ defmodule AzimuttWeb.UserSettingsController do
     )
   end
 
-  def remove_provider(conn, %{"provider" => provider}) do
+  def remove_provider(conn, %{"provider" => provider} = params) do
     {now, current_user} = {DateTime.utc_now(), conn.assigns.current_user}
 
-    if provider == "password" do
-      Accounts.remove_user_password(current_user, now)
-    else
-      Accounts.set_user_provider(current_user, %{provider: nil, provider_uid: nil}, now)
+    cond do
+      # keep at least one way to login
+      current_user.hashed_password == nil || current_user.provider == nil -> {:error, :last_auth_method}
+      provider == "password" -> Accounts.remove_user_password(current_user, params["current_password"], now)
+      true -> Accounts.set_user_provider(current_user, %{provider: nil, provider_uid: nil}, now)
     end
     |> Result.fold(
       fn _changeset_error ->
-        conn |> put_flash(:error, "Can't remove #{provider} auth 😕") |> redirect(to: Routes.user_settings_path(conn, :show))
+        conn
+        |> put_flash(:error, "Can't remove #{provider} auth 😕#{if(provider == "password", do: " Is your current password correct?", else: "")}")
+        |> redirect(to: Routes.user_settings_path(conn, :show))
       end,
       fn _user ->
         conn |> put_flash(:info, "Removed #{provider} auth!") |> redirect(to: Routes.user_settings_path(conn, :show))

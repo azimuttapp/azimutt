@@ -1,6 +1,7 @@
 module DataSources.DbMiner.QueryOracle exposing (addLimit, exploreColumn, exploreTable, filterTable, findRow, incomingRows)
 
 import DataSources.DbMiner.DbTypes exposing (FilterOperation(..), FilterOperator(..), IncomingRowsQuery, RowQuery, TableFilter)
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Dict exposing (Dict)
 import Libs.Bool as Bool
 import Libs.List as List
@@ -48,14 +49,14 @@ incomingRows value relations limit =
                                     ""
 
                                 else
-                                    "'" ++ labelColName ++ "' VALUE " ++ (q.labelCols |> List.map (\( col, _ ) -> "s." ++ formatColumn col) |> List.intersperse "' '" |> String.join " || ") ++ ", "
+                                    SqlEscape.string labelColName ++ " VALUE " ++ (q.labelCols |> List.map (\( col, _ ) -> "s." ++ formatColumn col) |> List.intersperse "' '" |> String.join " || ") ++ ", "
                                )
-                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, _ ) -> "'" ++ (col |> ColumnPath.toString) ++ "' VALUE s." ++ formatColumn col) |> String.join ", ")
+                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, _ ) -> SqlEscape.string (col |> ColumnPath.toString) ++ " VALUE s." ++ formatColumn col) |> String.join ", ")
                             ++ ")"
                             ++ (" FROM " ++ formatTable table ++ " s")
                             ++ (" WHERE " ++ (q.foreignKeys |> List.map (\( fk, _ ) -> "s." ++ formatColumn fk ++ "=" ++ formatValue value) |> String.join " OR "))
                             ++ (" FETCH FIRST " ++ String.fromInt limit ++ " ROWS ONLY)")
-                            ++ (" RETURNING JSON) AS \"" ++ TableId.toString table ++ "\"")
+                            ++ (" RETURNING JSON) AS " ++ SqlEscape.doubleQuotes (TableId.toString table))
                     )
                 |> String.join ",\n"
            )
@@ -82,20 +83,20 @@ addLimit query =
 formatTable : TableId -> String
 formatTable ( schema, table ) =
     if schema == "" then
-        "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes table
 
     else
-        "\"" ++ schema ++ "\"" ++ "." ++ "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes schema ++ "." ++ SqlEscape.doubleQuotes table
 
 
 formatColumn : ColumnPath -> String
 formatColumn column =
-    "\"" ++ column.head ++ "\"" ++ (column.tail |> List.map (\c -> "." ++ c) |> String.join "")
+    SqlEscape.doubleQuotes column.head ++ (column.tail |> List.map (\c -> "." ++ SqlEscape.whenNeeded SqlEscape.doubleQuotes c) |> String.join "")
 
 
 formatColumnAlias : ColumnPath -> SqlFragment
 formatColumnAlias column =
-    "\"" ++ (column.tail |> List.last |> Maybe.withDefault column.head) ++ "\""
+    SqlEscape.doubleQuotes (column.tail |> List.last |> Maybe.withDefault column.head)
 
 
 formatMatcher : Nel RowValue -> String
@@ -107,7 +108,7 @@ formatValue : DbValue -> String
 formatValue value =
     case value of
         DbString s ->
-            "'" ++ s ++ "'"
+            SqlEscape.string s
 
         DbInt i ->
             String.fromInt i
@@ -122,7 +123,7 @@ formatValue value =
             "null"
 
         _ ->
-            "'" ++ DbValue.toJson value ++ "'"
+            SqlEscape.string (DbValue.toJson value)
 
 
 formatFilters : String -> List TableFilter -> String

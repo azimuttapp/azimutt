@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-sqlserver",
   "description": "Connect to SQL Server, extract schema, run analysis and queries",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],
@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "mssql": "11.0.1"
+    "mssql": "12.3.1"
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",

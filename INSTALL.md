@@ -172,7 +172,7 @@ At least one of authentication methods should be defined:
 
 ### Optional features & services
 
-- `GATEWAY_URL` (optional): if you deployed the [gateway](./gateway), the url where it can be reached out
+- `GATEWAY_URL` (optional): if you deployed the [gateway](./gateway), the url where it can be reached out. Without it, users can start the local one with `npx azimutt@latest gateway --instance https://<your-azimutt-host>`
 - `SKIP_ONBOARDING_FUNNEL` (optional): if `true`, users will not go through the onboarding funnel on account creation
 - `SKIP_EMAIL_CONFIRMATION` (optional): if `true`, users will not be asked to confirm their email (either blocked or soft)
 - `REQUIRE_EMAIL_CONFIRMATION` (optional): if `true`, users will not be allowed to use Azimutt until they confirm their email, otherwise they will have a soft confirmation banner
@@ -207,7 +207,7 @@ At least one of authentication methods should be defined:
     - `BENTO_PUBLISHABLE_KEY` (required)
     - `BENTO_SECRET_KEY` (required)
 - `STRIPE` (optional): if `true`, allow to purchase plans with [Stripe](https://stripe.com), you probably don't need it ^^
-    - `STRIPE_API_KEY` (required): Stripe api key (ex: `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`)
+    - `STRIPE_API_KEY` (required): Stripe api key (ex: `sk_live_xxx`)
     - `STRIPE_WEBHOOK_SIGNING_SECRET` (required): Stripe webhook secret (ex: `whsec_ayZAyKqOLy34UKNeI3eq4icXVWJam0IW`)
     - `STRIPE_PRICE_SOLO_MONTHLY` (required): Stripe price for the monthly solo plan (ex: `price_uJINukB78aAbajUQHy6Ra523`)
     - `STRIPE_PRICE_SOLO_YEARLY` (required): Stripe price for the yearly solo plan (ex: `price_uJINukB78aAbajUQHy6Ra523`)

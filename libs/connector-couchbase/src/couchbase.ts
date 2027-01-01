@@ -104,7 +104,7 @@ const inferCollection = (indent: string, collection: Collection, opts: Connector
 }
 
 async function getDistinctValues(collection: Collection, attribute: AttributeName, opts: ConnectorSchemaOpts): Promise<AttributeValue[]> {
-    return query<{value: AttributeValue}>(collection, `SELECT distinct ${attribute} AS value FROM ${collection.name};`)
+    return query<{value: AttributeValue}>(collection, `SELECT distinct ${sqlName(attribute)} AS value FROM ${sqlName(collection.name)};`)
         .then(rows => rows.map(row => row.value))
         .catch(handleError(`Failed to get distinct values for '${collectionId(collection)}(${attribute})'`, [], opts))
 }
@@ -144,12 +144,12 @@ type CollectionDoc = any
 
 async function getSampleDocuments(collection: Collection, mixed: MixedCollection | null, opts: ConnectorSchemaOpts): Promise<CollectionDoc[]> {
     const sampleSize = opts.sampleSize || connectorSchemaOptsDefaults.sampleSize
-    return query(collection, `SELECT Meta() AS _meta, ${collection.name}.* FROM ${collection.name}${buildFilter(mixed)} LIMIT ${sampleSize};`)
+    return query(collection, `SELECT Meta() AS _meta, ${sqlName(collection.name)}.* FROM ${sqlName(collection.name)}${buildFilter(mixed)} LIMIT ${sampleSize};`)
         .catch(handleError(`Failed to get sample documents for '${collectionId(collection)}${formatMixed(mixed)}'`, [], opts))
 }
 
 async function countDocuments(collection: Collection, mixed: MixedCollection | null, opts: ConnectorSchemaOpts): Promise<number> {
-    return query<{count: number}>(collection, `SELECT count(*) AS count FROM ${collection.name}${buildFilter(mixed)};`)
+    return query<{count: number}>(collection, `SELECT count(*) AS count FROM ${sqlName(collection.name)}${buildFilter(mixed)};`)
         .then(rows => rows[0].count)
         .catch(handleError(`Failed to count documents for '${collectionId(collection)}${formatMixed(mixed)}'`, 0, opts))
 }
@@ -159,6 +159,9 @@ async function query<T = any>(collection: Collection, q: string): Promise<T[]> {
     return res.rows
 }
 
-const buildFilter = (mixed: MixedCollection | null): string => mixed ? ` WHERE ${mixed.attribute}='${mixed.value}'` : ''
+// names and values can contain quotes, escape them to not change the query
+const sqlString = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`
+const sqlName = (name: string) => '`' + name.replaceAll('`', '``') + '`'
+const buildFilter = (mixed: MixedCollection | null): string => mixed ? ` WHERE ${sqlName(mixed.attribute)}=${sqlString(String(mixed.value))}` : ''
 const collectionId = (collection: Collection): string => `${collection.scope.bucket.name}.${collection.scope.name}.${collection.name}`
 const formatMixed = (mixed: MixedCollection | null) => mixed ? `(${mixed.attribute}=${mixed.value})` : ''

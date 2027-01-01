@@ -6,7 +6,7 @@
     "target": "ES2021",
     "rootDir": "./src",
     "outDir": "./out",
-    "types": [],
+    "types": ["node"],
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "sourceMap": true,

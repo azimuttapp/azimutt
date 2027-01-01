@@ -82,16 +82,20 @@ defmodule AzimuttWeb.OrganizationBillingController do
   def new(conn, %{"organization_organization_id" => organization_id} = params) do
     current_user = conn.assigns.current_user
 
-    conn
-    |> BillingSrv.subscribe(
-      current_user,
-      organization_id,
-      params["plan"],
-      params["freq"],
-      Routes.organization_billing_url(conn, :success, organization_id),
-      Routes.organization_billing_url(conn, :cancel, organization_id),
-      Routes.organization_billing_path(conn, :index, organization_id, source: "billing-error")
-    )
+    with {:ok, %Organization{} = organization} <- Organizations.get_organization(organization_id, current_user) do
+      for_owners(conn, organization, current_user, fn ->
+        conn
+        |> BillingSrv.subscribe(
+          current_user,
+          organization_id,
+          params["plan"],
+          params["freq"],
+          Routes.organization_billing_url(conn, :success, organization_id),
+          Routes.organization_billing_url(conn, :cancel, organization_id),
+          Routes.organization_billing_path(conn, :index, organization_id, source: "billing-error")
+        )
+      end)
+    end
   end
 
   def edit(conn, %{"organization_organization_id" => organization_id}) do

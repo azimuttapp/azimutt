@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-mysql",
   "description": "Connect to MySQL, extract schema, run analysis and queries",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],
@@ -16,7 +16,7 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "mysql2": "3.3.5"
+    "mysql2": "3.26.6"
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",

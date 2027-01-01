@@ -22,4 +22,9 @@ describe('helpers', () => {
         expect(scopeWhere({schema: 't.owner'}, {...opts, schema: 'wp', entity: 'wp_%'})).toEqual(`t.owner = 'wp'`)
         expect(scopeWhere({schema: 't.owner', entity: 't.name'}, {...opts, schema: 'wp', entity: 'wp_%'})).toEqual(`t.owner = 'wp' AND t.name LIKE 'wp_%'`)
     })
+    test('escape names and values', () => {
+        expect(buildSqlTable({schema: "a]b", entity: "c]d"})).toEqual("[a]]b].[c]]d]")
+        expect(buildSqlColumn(["e]f", "g'h"])).toEqual("JSON_VALUE([e]]f], '$.g''h')")
+        expect(scopeWhere({schema: 's.x'}, {schema: "it's"} as any)).toEqual("s.x = 'it''s'")
+    })
 })

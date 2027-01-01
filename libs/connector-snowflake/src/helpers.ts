@@ -9,24 +9,28 @@ import {
     SqlFragment
 } from "@azimutt/models";
 
+// names and values can contain quotes, escape them to not change the query
+export const sqlString = (value: string): SqlFragment => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`
+export const sqlName = (name: string): SqlFragment => `"${name.replaceAll('"', '""')}"`
+
 export function buildSqlTable(ref: EntityRef): SqlFragment {
-    const sqlSchema = ref.schema ? `"${ref.schema}".` : ''
-    return `${sqlSchema}"${ref.entity}"`
+    const sqlSchema = ref.schema ? `${sqlName(ref.schema)}.` : ''
+    return `${sqlSchema}${sqlName(ref.entity)}`
 }
 
 export function buildSqlColumn(path: AttributePath): SqlFragment {
     const [head, ...tail] = path
-    return `"${head}"${tail.map(t => `->'${t}'`).join('')}`
+    return `${sqlName(head)}${tail.map(t => `->${sqlString(t)}`).join('')}`
 }
 
 export type ScopeFields = { database?: SqlFragment, catalog?: SqlFragment, schema?: SqlFragment, entity?: SqlFragment }
 export type ScopeValues = { database?: DatabaseName, catalog?: CatalogName, schema?: SchemaName, entity?: EntityName }
 
 export function scopeWhere(fields: ScopeFields, opts: ConnectorScopeOpts): SqlFragment {
-    const databaseFilter = fields.database && opts.database ? `${fields.database} ${scopeOp(opts.database)} '${opts.database}'` : ''
-    const catalogFilter = fields.catalog && opts.catalog ? `${fields.catalog} ${scopeOp(opts.catalog)} '${opts.catalog}'` : ''
-    const schemaFilter = fields.schema && opts.schema ? `${fields.schema} ${scopeOp(opts.schema)} '${opts.schema}'` : `${fields.schema} != 'INFORMATION_SCHEMA'`
-    const entityFilter = fields.entity && opts.entity ? `${fields.entity} ${scopeOp(opts.entity)} '${opts.entity}'` : ''
+    const databaseFilter = fields.database && opts.database ? `${fields.database} ${scopeOp(opts.database)} ${sqlString(opts.database)}` : ''
+    const catalogFilter = fields.catalog && opts.catalog ? `${fields.catalog} ${scopeOp(opts.catalog)} ${sqlString(opts.catalog)}` : ''
+    const schemaFilter = fields.schema && opts.schema ? `${fields.schema} ${scopeOp(opts.schema)} ${sqlString(opts.schema)}` : `${fields.schema} != 'INFORMATION_SCHEMA'`
+    const entityFilter = fields.entity && opts.entity ? `${fields.entity} ${scopeOp(opts.entity)} ${sqlString(opts.entity)}` : ''
     return [databaseFilter, catalogFilter, schemaFilter, entityFilter].filter(f => !!f).join(' AND ')
 }
 

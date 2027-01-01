@@ -13,9 +13,9 @@
 #   - Ex: hexpm/elixir:1.12.0-erlang-24.0.1-debian-bullseye-20210902-slim
 #
 
-ARG ELIXIR_VERSION=1.14.3
-ARG OTP_VERSION=25.2.2
-ARG DEBIAN_VERSION=bullseye-20230109-slim
+ARG ELIXIR_VERSION=1.18.4
+ARG OTP_VERSION=27.3.4.16
+ARG DEBIAN_VERSION=bookworm-20260824-slim
 
 ARG S3_KEY_ID
 ARG S3_HOST
@@ -102,7 +102,10 @@ RUN mix release
 # the compiled release and other runtime necessities
 FROM --platform=linux/amd64 ${RUNNER_IMAGE}
 
-RUN apt-get update -y && apt-get install -y libstdc++6 openssl libncurses5 locales && apt-get clean && rm -f /var/lib/apt/lists/*_*
+RUN apt-get update -y && apt-get install -y ca-certificates libstdc++6 openssl libncurses6 locales && apt-get clean && rm -f /var/lib/apt/lists/*_*
+
+# Erlang reserves memory for each possible open file, and some Docker versions allow a billion of them
+ENV ERL_MAX_PORTS=65536
 
 # Set the locale
 RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && locale-gen

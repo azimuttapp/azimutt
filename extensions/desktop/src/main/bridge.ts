@@ -19,7 +19,13 @@ import {postgres} from "@azimutt/connector-postgres";
 import {logger} from "./logger";
 
 /* eslint @typescript-eslint/no-explicit-any: 0 */
-export const setupBridge = (): void => {
+// only Azimutt can use the bridge: it gives access to databases and other websites can be opened in the window
+export const setupBridge = (azimuttUrl: string): void => {
+    const azimuttOrigin = new URL(azimuttUrl).origin
+    const handle = <T extends unknown[], R>(channel: string, exec: (...args: T) => R): void => {
+        ipcMain.handle(channel, (e: IpcMainInvokeEvent, ...args: unknown[]) =>
+            e.senderFrame && new URL(e.senderFrame.url).origin === azimuttOrigin ? exec(...args as T) : Promise.reject(new Error('Not allowed')))
+    }
     // define a bridge object to benefit from TS typing, but don't forget to put these functions in `ipcMain.handle`
     const bridge: DesktopBridge = {
         versions: {node: (): string => "", chrome: (): string => "", electron: (): string => ""},
@@ -39,15 +45,15 @@ export const setupBridge = (): void => {
         getAttributeStats: (url: DatabaseUrl, ref: AttributeRef): Promise<ConnectorAttributeStats> =>
             withConnector(url, (conn, parsedUrl) => conn.getAttributeStats(application, parsedUrl, ref, opts)),
     }
-    ipcMain.handle('ping', () => bridge.ping())
-    ipcMain.handle('getSchema', (e: IpcMainInvokeEvent, url: DatabaseUrl) => bridge.getSchema(url))
-    ipcMain.handle('getQueryHistory', (e: IpcMainInvokeEvent, url: DatabaseUrl) => bridge.getQueryHistory(url))
+    handle('ping', () => bridge.ping())
+    handle('getSchema', (url: DatabaseUrl) => bridge.getSchema(url))
+    handle('getQueryHistory', (url: DatabaseUrl) => bridge.getQueryHistory(url))
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ipcMain.handle('execute', (e: IpcMainInvokeEvent, url: DatabaseUrl, query: string, parameters: any[]) => bridge.execute(url, query, parameters))
+    handle('execute', (url: DatabaseUrl, query: string, parameters: any[]) => bridge.execute(url, query, parameters))
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ipcMain.handle('analyze', (e: IpcMainInvokeEvent, url: DatabaseUrl, query: string, parameters: any[]) => bridge.analyze(url, query, parameters))
-    ipcMain.handle('getEntityStats', (e: IpcMainInvokeEvent, url: DatabaseUrl, ref: EntityRef) => bridge.getEntityStats(url, ref))
-    ipcMain.handle('getAttributeStats', (e: IpcMainInvokeEvent, url: DatabaseUrl, ref: AttributeRef) => bridge.getAttributeStats(url, ref))
+    handle('analyze', (url: DatabaseUrl, query: string, parameters: any[]) => bridge.analyze(url, query, parameters))
+    handle('getEntityStats', (url: DatabaseUrl, ref: EntityRef) => bridge.getEntityStats(url, ref))
+    handle('getAttributeStats', (url: DatabaseUrl, ref: AttributeRef) => bridge.getAttributeStats(url, ref))
 }
 /* eslint @typescript-eslint/no-explicit-any: 2 */
 

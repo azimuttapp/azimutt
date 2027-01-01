@@ -13,7 +13,7 @@ defmodule Azimutt.Services.CockpitSrv do
   alias Azimutt.Utils.Stringx
 
   def on_boot do
-    check(true)
+    Azimutt.Application.run_in_background(fn -> check(true) end)
     Runner.start_link()
   end
 

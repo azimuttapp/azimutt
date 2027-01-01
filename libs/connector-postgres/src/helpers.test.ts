@@ -21,4 +21,9 @@ describe('helpers', () => {
         expect(scopeWhere({schema: 't.schema'}, {schema: 'wp', entity: 'wp_%'})).toEqual(`t.schema = 'wp'`)
         expect(scopeWhere({schema: 't.schema', entity: 't.name'}, {schema: 'wp', entity: 'wp_%'})).toEqual(`t.schema = 'wp' AND t.name LIKE 'wp_%'`)
     })
+    test('escape names and values', () => {
+        expect(buildSqlTable({schema: "a\"b", entity: "c\"d"})).toEqual("\"a\"\"b\".\"c\"\"d\"")
+        expect(buildSqlColumn(["e\"f", "g'h"])).toEqual("\"e\"\"f\"->'g''h'")
+        expect(scopeWhere({schema: 's.x'}, {schema: "it's"} as any)).toEqual("s.x = 'it''s'")
+    })
 })

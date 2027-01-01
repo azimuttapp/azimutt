@@ -70,6 +70,15 @@ Launch the [gateway](../gateway) server, it acts as a bridge between Azimutt fro
 npx azimutt@latest gateway
 ```
 
+Only [azimutt.app](https://azimutt.app) and websites on `localhost` can use it, so other websites can't access your databases.  
+If you use another Azimutt instance, allow it with the `--instance` option, or with the `AZIMUTT_ALLOWED_ORIGINS` environment variable (separated with a comma if several):
+
+```shell
+npx azimutt@latest gateway --instance https://azimutt.mycompany.com
+```
+
+If you reach the gateway with another host name than `localhost` (tunnel, proxy...), allow it with the `AZIMUTT_ALLOWED_HOSTS` environment variable.
+
 
 ### Export
 

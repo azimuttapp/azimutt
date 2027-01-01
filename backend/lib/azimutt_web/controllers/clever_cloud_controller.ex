@@ -26,8 +26,9 @@ defmodule AzimuttWeb.CleverCloudController do
 
   # https://www.clever-cloud.com/doc/extend/add-ons-api/#sso
   # TODO: how to get user_id in SSO? Get it from the resource? What happen if several users from Clever Cloud???
+  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   def login(conn, %{"id" => resource_id, "token" => token, "timestamp" => timestamp, "email" => email} = params) do
-    Logger.info("CleverCloudController.login: #{inspect(params)}")
+    Logger.info("CleverCloudController.login: #{resource_id}")
     now = DateTime.utc_now()
     now_ts = System.os_time(:second)
     salt = Azimutt.config(:clever_cloud_sso_salt)
@@ -49,8 +50,7 @@ defmodule AzimuttWeb.CleverCloudController do
     else
       with {:ok, resource} <- CleverCloud.get_resource(resource_id),
            {:ok, user} <-
-             Accounts.get_user_by_email(email)
-             |> Result.flat_map_error(fn _ -> Accounts.register_clever_cloud_user(user_params, UserAuth.get_attribution(conn), now) end),
+             get_or_register_user(conn, resource_id, user_params, now),
            {:ok, resource} <- CleverCloud.set_organization_if_needed(resource, user, now),
            {:ok, _} <- CleverCloud.add_member_if_needed(resource, user) do
         conn = conn |> UserAuth.clever_cloud_sso(resource, user)
@@ -68,6 +68,12 @@ defmodule AzimuttWeb.CleverCloudController do
 
         {:error, :deleted} ->
           {:error, :gone}
+
+        {:error, :sso_login_required} ->
+          conn
+          |> put_layout({AzimuttWeb.LayoutView, "empty.html"})
+          |> put_root_layout({AzimuttWeb.LayoutView, "root_hfull.html"})
+          |> render("error_login_required.html", provider: "Clever Cloud", email: email)
 
         {:error, :too_many_members, resource} ->
           conn
@@ -110,6 +116,16 @@ defmodule AzimuttWeb.CleverCloudController do
       {:error, :forbidden}
     end
   end
+
+  defp get_or_register_user(conn, resource_id, user_params, now) do
+    case Accounts.get_user_for_sso("clever_cloud", resource_id, user_params.email, conn.assigns.current_user) do
+      {:error, :not_found} -> Accounts.register_clever_cloud_user(user_params, UserAuth.get_attribution(conn), now) |> Result.tap(&send_confirmation(conn, &1))
+      result -> result
+    end
+  end
+
+  # the SSO doesn't sign the email, so it has to be confirmed
+  defp send_confirmation(conn, user), do: Accounts.send_email_confirmation(user, &Routes.user_confirmation_url(conn, :confirm, &1))
 
   defp build_token(resource_id, salt, timestamp), do: Crypto.sha1("#{resource_id}:#{salt}:#{timestamp}")
 end

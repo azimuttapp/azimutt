@@ -2,6 +2,7 @@ import open from "open";
 import {Logger} from "@azimutt/utils";
 import {DatabaseUrlParsed, parseDatabaseUrl} from "@azimutt/models";
 import {buildConfig, NodeEnv, startServer, track} from "@azimutt/gateway";
+import {allowedHosts, allowedOrigins} from "./gateway.js";
 import {version} from "./version.js";
 
 export async function launchExplore(url: string, instance: string, logger: Logger): Promise<void> {
@@ -17,7 +18,8 @@ export async function launchExplore(url: string, instance: string, logger: Logge
         LOG_LEVEL: 'info',
         API_HOST: 'localhost',
         API_PORT: '4177',
-        CORS_ALLOW_ORIGIN: '*',
+        CORS_ALLOW_ORIGIN: allowedOrigins(instance),
+        ALLOWED_HOSTS: allowedHosts(),
     }))
     logger.log(`opening ${azimuttUrl}`)
     await open(azimuttUrl)

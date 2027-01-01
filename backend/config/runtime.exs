@@ -54,12 +54,9 @@ config :azimutt, Azimutt.Repo,
   show_sensitive_data_on_connection_error: config_env() == :dev,
   stacktrace: config_env() == :dev
 
-if System.get_env("DATABASE_ENABLE_SSL") == "true" do
-  config :azimutt, Azimutt.Repo,
-    ssl: true,
-    ssl_opts: [
-      verify: :verify_none
-    ]
+# `ssl=true` in the url is handled here, otherwise certificates are verified and it fails with self-signed ones
+if System.get_env("DATABASE_ENABLE_SSL") == "true" || System.fetch_env!("DATABASE_URL") =~ ~r/[?&]ssl=true/ do
+  config :azimutt, Azimutt.Repo, ssl: [verify: :verify_none]
 end
 
 if config_env() == :test, do: config(:azimutt, Azimutt.Repo, pool: Ecto.Adapters.SQL.Sandbox)
@@ -164,6 +161,8 @@ case System.get_env("EMAIL_ADAPTER") do
       # ssl: true,
       # tls: :always,
       # auth: :always,
+      # explicit since Erlang/OTP 26 verifies certificates by default, keep working with self-signed relays
+      tls_options: [verify: :verify_none],
       retries: 2,
       no_mx_lookups: false
 

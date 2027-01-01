@@ -12,14 +12,13 @@ import {
 
 export async function connect<T>(application: string, url: DatabaseUrlParsed, exec: (c: Conn) => Promise<T>, opts: ConnectorDefaultOpts): Promise<T> {
     const connection: Connection = await mysql.createConnection(buildConfig(application, url))
-        .catch(_ => mysql.createConnection({uri: url.full}))
+        .catch(_ => mysql.createConnection({uri: url.full, allowPublicKeyRetrieval: true}))
         .catch(err => Promise.reject(connectionError(err)))
     let queryCpt = 1
     const conn: Conn = {
         url,
         query<T extends QueryResultRow>(sql: string, parameters: any[] = [], name?: string): Promise<T[]> {
             return logQueryIfNeeded(queryCpt++, name, sql, parameters, (sql, parameters) => {
-                // can't upgrade lib: `Property 'query' does not exist on type 'Connection'.` (needs fix)
                 return connection.query<RowDataPacket[]>({sql, values: parameters})
                     .then(([rows]) => rows as T[], err => Promise.reject(queryError(name, sql, err)))
             }, r => r.length, opts)
@@ -57,7 +56,8 @@ function buildConfig(application: string, url: DatabaseUrlParsed): ConnectionOpt
         user: url.user,
         password: url.pass,
         database: url.db,
-        insecureAuth: true
+        insecureAuth: true,
+        allowPublicKeyRetrieval: true, // needed for the default authentication of MySQL 8+ without TLS
         // ssl
     }
 }

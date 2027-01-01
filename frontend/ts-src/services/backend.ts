@@ -145,7 +145,7 @@ export class Backend {
             ...event,
             details: {
                 ...event.details,
-                $current_url: window.location.href,
+                $current_url: window.location.origin + window.location.pathname, // no params, they can have database urls with credentials
                 $lib: 'front'
             }
         }
@@ -197,10 +197,13 @@ export class Backend {
             const gateway_remote = window.gateway_url || ''
             return Http.getJson(`${gateway_remote}/ping?time=${now}`, GatewayPing, {cache: 'no-store'})
                 .then(_ => Http.postJson(`${gateway_remote}/gateway${path}`, body, zod))
-                .catch(err => Promise.reject(`${gateway_remote.includes('azimutt.app') ? 'Azimutt gateway' : 'Custom gateway'}: ${errorToString(err)}, forgot to start the local gateway? (npx azimutt@latest gateway)`))
+                .catch(err => Promise.reject(`${gateway_remote.includes('azimutt.app') ? 'Azimutt gateway' : 'Custom gateway'}: ${errorToString(err)}, forgot to start the local gateway? (${gatewayCommand()})`))
         })
     }
 }
+
+// the local gateway only accepts known instances
+const gatewayCommand = (): string => `npx azimutt@latest gateway${['azimutt.app', 'localhost', '127.0.0.1'].includes(window.location.hostname) ? '' : ` --instance ${window.location.origin}`}`
 
 export const UserResponse = z.object({
     id: Uuid,

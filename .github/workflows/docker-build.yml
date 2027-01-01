@@ -12,8 +12,8 @@ jobs:
       MIX_ENV: test
     strategy:
       matrix:
-        elixir: [ '1.14' ]
-        otp: [ '25' ]
+        elixir: [ '1.18' ]
+        otp: [ '27' ]
     services:
       db:
         image: postgres:14

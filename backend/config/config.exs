@@ -29,8 +29,8 @@ config :azimutt,
   azimutt_github_issues_new: "https://github.com/azimuttapp/azimutt/issues/new",
   environment: config_env(),
   # TODO: find an automated process to build it
-  version: "2.1.19",
-  version_date: "2024-12-06T00:00:00.000Z",
+  version: "2.1.20",
+  version_date: "2027-01-01T00:00:00.000Z",
   commit_hash: System.cmd("git", ["log", "-1", "--pretty=format:%h"]) |> elem(0) |> String.trim(),
   commit_message: System.cmd("git", ["log", "-1", "--pretty=format:%s"]) |> elem(0) |> String.trim(),
   commit_date: System.cmd("git", ["log", "-1", "--pretty=format:%aI"]) |> elem(0) |> String.trim(),
@@ -79,6 +79,8 @@ config :tailwind,
   ]
 
 config :ueberauth, Ueberauth,
+  # build https callback urls behind a proxy handling TLS, GitHub refuses them otherwise
+  trust_forwarded_headers: true,
   providers: [
     # see https://docs.github.com/en/developers/apps/building-oauth-apps/scopes-for-oauth-apps
     github: {Ueberauth.Strategy.Github, [default_scope: "read:user,user:email"]}

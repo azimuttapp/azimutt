@@ -3,7 +3,9 @@ defmodule Azimutt.Tracking do
   import Ecto.Query, warn: false
   require Logger
   alias Azimutt.Accounts.User
+  alias Azimutt.Organizations
   alias Azimutt.Organizations.Organization
+  alias Azimutt.Projects
   alias Azimutt.Projects.Project
   alias Azimutt.Repo
   alias Azimutt.Services.BentoSrv
@@ -210,11 +212,23 @@ defmodule Azimutt.Tracking do
   def allow_table_color(%User{} = current_user, %Organization{} = org, tweet_url),
     do: create_event("allow_table_color", org_data(org), %{tweet_url: tweet_url}, current_user, org.id, nil)
 
-  def frontend_event(name, details, %User{} = current_user, organization_id, project_id),
-    do: create_event(name, nil, details, current_user, organization_id, project_id)
+  # details & ids are sent by the browser: remove sensitive data and keep only what the user can access
+  def frontend_event(name, details, maybe_current_user, organization_id, project_id) do
+    create_event(
+      name,
+      nil,
+      details |> remove_url_params(),
+      maybe_current_user,
+      if(maybe_current_user && Organizations.has_member?(organization_id, maybe_current_user), do: organization_id, else: nil),
+      if(Projects.can_access?(project_id, maybe_current_user), do: project_id, else: nil)
+    )
+  end
 
-  def frontend_event(name, details, current_user, organization_id, project_id) when is_nil(current_user),
-    do: create_event(name, nil, details, current_user, organization_id, project_id)
+  # url params can have database urls with credentials (ex: `/create#postgres://user:pass@host/db`)
+  defp remove_url_params(%{"$current_url" => url} = details) when is_binary(url),
+    do: details |> Map.put("$current_url", url |> String.split(["?", "#"]) |> hd())
+
+  defp remove_url_params(details), do: details
 
   # `organization_id` and `project_id` are nullable
   # FIXME: make this async "fire & forget"
@@ -236,9 +250,9 @@ defmodule Azimutt.Tracking do
     |> Repo.insert()
     |> Result.tap(fn event ->
       OnboardingSrv.on_event(event)
-      CockpitSrv.send_event(event)
-      if Azimutt.config(:bento) && event.created_by, do: BentoSrv.send_event(event)
-      if Azimutt.config(:posthog) && event.created_by, do: PostHogSrv.send_event(event)
+      Azimutt.Application.run_in_background(fn -> CockpitSrv.send_event(event) end)
+      if Azimutt.config(:bento) && event.created_by, do: Azimutt.Application.run_in_background(fn -> BentoSrv.send_event(event) end)
+      if Azimutt.config(:posthog) && event.created_by, do: Azimutt.Application.run_in_background(fn -> PostHogSrv.send_event(event) end)
     end)
   end
 

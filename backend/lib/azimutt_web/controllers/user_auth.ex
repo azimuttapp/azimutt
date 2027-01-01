@@ -126,9 +126,11 @@ defmodule AzimuttWeb.UserAuth do
   @doc """
   Authenticates the user by looking into the session
   and remember me token.
+
+  With the `auth_token: true` option, it also accepts the `auth-token` header (for the API only, not for the website).
   """
-  def fetch_current_user(conn, _opts) do
-    auth_token = conn.params["auth-token"] || conn.req_headers |> Enum.find_value(fn {key, value} -> if key == "auth-token" && UserAuthToken.valid?(value), do: value end)
+  def fetch_current_user(conn, opts) do
+    auth_token = if(opts[:auth_token], do: get_auth_token(conn), else: nil)
     {user_token, conn} = ensure_user_token(conn)
 
     user =
@@ -142,6 +144,44 @@ defmodule AzimuttWeb.UserAuth do
     user = user |> Azimutt.Repo.preload([:profile, members: [organization: [:projects, :clever_cloud_resource, :heroku_resource]]])
 
     conn |> assign(:current_user, user)
+  end
+
+  defp unauthenticated_message(conn) do
+    cond do
+      conn.query_params["auth-token"] -> "The `auth-token` is not accepted in the url anymore, send it as a request header"
+      conn.assigns[:unconfirmed_user] -> "Please confirm your email to use the API"
+      true -> "User not authenticated, go to #{Azimutt.config(:host)} to login"
+    end
+  end
+
+  # only from headers: urls are kept in browser history, logs and analytics
+  defp get_auth_token(conn), do: conn |> get_req_header("auth-token") |> Enum.find(&UserAuthToken.valid?/1)
+
+  @doc """
+  CSRF protection for the API: changes authenticated with cookies must come from this instance.
+  Browsers always send the `origin` header on cross-origin changes. Calls using the `auth-token` header are not concerned.
+  """
+  def protect_api_from_forgery(conn, _opts) do
+    origin = conn |> get_req_header("origin") |> List.first()
+
+    if conn.method in ["GET", "HEAD", "OPTIONS"] || origin == nil || conn.assigns[:current_user] == nil || get_auth_token(conn) != nil ||
+         same_origin?(conn, origin) do
+      conn
+    else
+      conn |> put_error_api(:forbidden, "Cross-origin changes need an auth-token header")
+    end
+  end
+
+  # `sec-fetch-site` is set by the browser, it works even when a reverse proxy changes the host
+  defp same_origin?(conn, origin),
+    do: get_req_header(conn, "sec-fetch-site") == ["same-origin"] || URI.parse(origin).host in [conn.host, AzimuttWeb.Endpoint.host()]
+
+  @doc "For the API: users have to confirm their email when required, as on the website (see `enforce_user_requirements`)."
+  def ignore_unconfirmed_user(conn, _opts), do: if(must_confirm_email?(conn.assigns[:current_user]), do: conn |> assign(:current_user, nil) |> assign(:unconfirmed_user, true), else: conn)
+
+  defp must_confirm_email?(user) do
+    user && !user.confirmed_at && Azimutt.config(:require_email_confirmation) && !Azimutt.config(:skip_email_confirmation) &&
+      Date.compare(user.created_at, ~D[2023-04-19]) == :gt
   end
 
   defp ensure_user_token(conn) do
@@ -189,8 +229,7 @@ defmodule AzimuttWeb.UserAuth do
       !user ->
         conn
 
-      !user.confirmed_at && Azimutt.config(:require_email_confirmation) && !Azimutt.config(:skip_email_confirmation) &&
-        !email_confirm_path?(conn, path) && Date.compare(user.created_at, ~D[2023-04-19]) == :gt ->
+      must_confirm_email?(user) && !email_confirm_path?(conn, path) ->
         conn |> redirect(to: Routes.user_confirmation_path(conn, :new)) |> halt()
 
       user.onboarding && !Azimutt.config(:skip_onboarding_funnel) &&
@@ -209,7 +248,7 @@ defmodule AzimuttWeb.UserAuth do
     if conn.assigns[:current_user] do
       conn
     else
-      conn |> put_error_api(:unauthorized, "User not authenticated, go to azimutt.app to login")
+      conn |> put_error_api(:unauthorized, unauthenticated_message(conn))
     end
   end
 

@@ -13,6 +13,7 @@ defmodule Azimutt.Projects do
   alias Azimutt.Repo
   alias Azimutt.Tracking
   alias Azimutt.Utils.Result
+  alias Azimutt.Utils.Uuid
 
   def list_projects(%Organization{} = organization, %User{} = current_user) do
     project_query()
@@ -44,8 +45,10 @@ defmodule Azimutt.Projects do
     |> Result.from_nillable()
   end
 
+  def can_access?(project_id, maybe_current_user), do: Uuid.valid?(project_id) && get_project(project_id, maybe_current_user) |> Result.ok?()
+
   def create_project(attrs, %Organization{} = organization, %User{} = current_user) do
-    if organization |> Organizations.has_member?(current_user) do
+    if organization |> Organizations.has_writer?(current_user) do
       try do
         storage = get_storage(attrs)
         uuid = Ecto.UUID.generate()
@@ -70,17 +73,7 @@ defmodule Azimutt.Projects do
   def update_project(%Project{} = project, attrs, %User{} = current_user, now) do
     storage = get_storage(attrs)
 
-    can_update =
-      project_query()
-      |> where(
-        [p, _, om],
-        p.id == ^project.id and
-          (p.storage_kind == :remote or (p.storage_kind == :local and p.local_owner_id == ^current_user.id)) and
-          (om.user_id == ^current_user.id or p.visibility != :write)
-      )
-      |> Repo.exists?()
-
-    if can_update do
+    if can_update?(project, current_user) do
       cond do
         storage == Storage.local() -> project |> Project.update_local_changeset(attrs, current_user, now)
         storage == Storage.remote() -> project |> Project.update_remote_changeset(attrs, current_user, now)
@@ -93,10 +86,25 @@ defmodule Azimutt.Projects do
     end
   end
 
+  defp can_update?(%Project{} = project, %User{} = current_user) do
+    project_query()
+    |> where(
+      [p, _, om],
+      p.id == ^project.id and
+        (p.storage_kind == :remote or (p.storage_kind == :local and p.local_owner_id == ^current_user.id)) and
+        ((om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles()) or p.visibility == :write)
+    )
+    |> Repo.exists?()
+  end
+
   def update_project_file(%Project{} = project, content, %User{} = current_user, now) do
     can_update =
       project_query()
-      |> where([p, _, om], p.id == ^project.id and p.storage_kind == :remote and (om.user_id == ^current_user.id or p.visibility != :write))
+      |> where(
+        [p, _, om],
+        p.id == ^project.id and p.storage_kind == :remote and
+          ((om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles()) or p.visibility == :write)
+      )
       |> Repo.exists?()
 
     if can_update do
@@ -116,7 +124,7 @@ defmodule Azimutt.Projects do
         [p, _, om],
         p.id == ^project.id and
           (p.storage_kind == :remote or (p.storage_kind == :local and p.local_owner_id == ^current_user.id)) and
-          om.user_id == ^current_user.id
+          om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles()
       )
       |> Repo.exists?()
 
@@ -172,7 +180,10 @@ defmodule Azimutt.Projects do
 
   def create_project_token(project_id, %User{} = current_user, attrs) do
     project_query()
-    |> where([p, _, om], p.id == ^project_id and p.storage_kind == :remote and om.user_id == ^current_user.id)
+    |> where(
+      [p, _, om],
+      p.id == ^project_id and p.storage_kind == :remote and om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles()
+    )
     |> Repo.one()
     |> Result.from_nillable()
     |> Result.flat_map(fn project ->
@@ -196,7 +207,7 @@ defmodule Azimutt.Projects do
     |> where(
       [pt, p, _, om],
       pt.id == ^token_id and is_nil(pt.revoked_at) and (is_nil(pt.expire_at) or pt.expire_at > ^now) and
-        p.storage_kind == :remote and om.user_id == ^current_user.id
+        p.storage_kind == :remote and om.user_id == ^current_user.id and om.role in ^OrganizationMember.write_roles()
     )
     |> Repo.one()
     |> Result.from_nillable()

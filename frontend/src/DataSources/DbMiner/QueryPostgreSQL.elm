@@ -1,6 +1,7 @@
 module DataSources.DbMiner.QueryPostgreSQL exposing (addLimit, exploreColumn, exploreTable, filterTable, findRow, incomingRows, updateColumnType)
 
 import DataSources.DbMiner.DbTypes exposing (FilterOperation(..), FilterOperator(..), IncomingRowsQuery, RowQuery, TableFilter, TableQuery)
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Dict exposing (Dict)
 import Libs.Bool as Bool
 import Libs.List as List
@@ -51,14 +52,14 @@ incomingRows value relations limit =
                                     ""
 
                                 else
-                                    "'" ++ labelColName ++ "', CONCAT(" ++ (q.labelCols |> List.map (\( col, kind ) -> formatColumn "s" col (ColumnType.parse kind)) |> List.intersperse "' '" |> String.join ", ") ++ "), "
+                                    SqlEscape.string labelColName ++ ", CONCAT(" ++ (q.labelCols |> List.map (\( col, kind ) -> formatColumn "s" col (ColumnType.parse kind)) |> List.intersperse "' '" |> String.join ", ") ++ "), "
                                )
-                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, kind ) -> "'" ++ (col |> ColumnPath.toString) ++ "', " ++ formatColumn "s" col (ColumnType.parse kind)) |> String.join ", ")
+                            ++ (q.primaryKey |> Nel.toList |> List.map (\( col, kind ) -> SqlEscape.string (col |> ColumnPath.toString) ++ ", " ++ formatColumn "s" col (ColumnType.parse kind)) |> String.join ", ")
                             ++ ")"
                             ++ (" FROM " ++ formatTable table ++ " s")
                             ++ (" WHERE " ++ (q.foreignKeys |> List.map (\( fk, kind ) -> formatColumn "s" fk (ColumnType.parse kind) ++ "=" ++ formatValue value) |> String.join " OR "))
                             ++ (" LIMIT " ++ String.fromInt limit)
-                            ++ (") AS \"" ++ TableId.toString table ++ "\"")
+                            ++ (") AS " ++ SqlEscape.doubleQuotes (TableId.toString table))
                     )
                 |> String.join ",\n"
            )
@@ -124,10 +125,10 @@ formatMatcher matches =
 formatTable : TableId -> String
 formatTable ( schema, table ) =
     if schema == "" then
-        "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes table
 
     else
-        "\"" ++ schema ++ "\"" ++ "." ++ "\"" ++ table ++ "\""
+        SqlEscape.doubleQuotes schema ++ "." ++ SqlEscape.doubleQuotes table
 
 
 formatColumn : String -> ColumnPath -> ParsedColumnType -> String
@@ -136,14 +137,14 @@ formatColumn prefix column kind =
         baseCol : String
         baseCol =
             if prefix == "" then
-                "\"" ++ column.head ++ "\""
+                SqlEscape.doubleQuotes column.head
 
             else
-                prefix ++ ".\"" ++ column.head ++ "\""
+                prefix ++ "." ++ SqlEscape.doubleQuotes column.head
     in
     case column.tail |> List.reverse of
         last :: rest ->
-            baseCol ++ (rest |> List.reverse |> List.map (\c -> "->'" ++ c ++ "'") |> String.join "") ++ "->>'" ++ last ++ "'" |> formatColumnCast kind
+            baseCol ++ (rest |> List.reverse |> List.map (\c -> "->" ++ SqlEscape.string c) |> String.join "") ++ "->>" ++ SqlEscape.string last |> formatColumnCast kind
 
         [] ->
             baseCol
@@ -170,7 +171,7 @@ formatColumnCast kind sqlColumn =
 
 formatColumnAlias : ColumnPath -> SqlFragment
 formatColumnAlias column =
-    "\"" ++ (column.tail |> List.last |> Maybe.withDefault column.head) ++ "\""
+    SqlEscape.doubleQuotes (column.tail |> List.last |> Maybe.withDefault column.head)
 
 
 formatOperator : FilterOperator -> String
@@ -212,7 +213,7 @@ formatValue : DbValue -> String
 formatValue value =
     case value of
         DbString s ->
-            "'" ++ s ++ "'"
+            SqlEscape.string s
 
         DbInt i ->
             String.fromInt i
@@ -227,4 +228,4 @@ formatValue value =
             "null"
 
         _ ->
-            "'" ++ DbValue.toJson value ++ "'"
+            SqlEscape.string (DbValue.toJson value)

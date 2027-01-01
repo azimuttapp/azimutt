@@ -28,10 +28,10 @@ const createWindow = (): void => {
             preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
         },
     })
-    setupBridge()
     makeCookiesPersistent()
     // const url = MAIN_WINDOW_WEBPACK_ENTRY // only used for debug (easier to call native functions from `renderer/index.html`)
     const url: string = process.env.AZIMUTT_DESKTOP_URL || (app.isPackaged ? 'https://azimutt.app/home' : 'http://localhost:4000/home')
+    setupBridge(url)
     mainWindow.loadURL(url)
     mainWindow.maximize()
 

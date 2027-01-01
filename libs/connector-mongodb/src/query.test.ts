@@ -19,4 +19,11 @@ describe('query', () => {
         console.log('results', results)
         expect(results.rows.length).toEqual(2)
     })
+    test('refuses operations changing data, without calling them', async () => {
+        const called: string[] = []
+        const coll = new Proxy({}, {get: (_, name) => () => { called.push(String(name)); return Promise.resolve() }})
+        const conn = {url, underlying: {db: () => ({collection: () => coll})}} as any
+        for (const op of ['deleteMany', 'drop', 'countDocuments', 'constructor']) await expect(execQuery(`db.users.${op}({});`, [])(conn)).rejects.toMatch('Unsupported MongoDB operation')
+        expect(called).toEqual([])
+    })
 })

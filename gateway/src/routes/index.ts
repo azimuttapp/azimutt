@@ -37,6 +37,7 @@ import {
     TableStatsResponse
 } from "../schemas"
 import {getConnector} from "../services/connector"
+import {allowedDatabaseUrl} from "../services/network"
 import {track} from "../services/tracking";
 
 const application = 'azimutt-gateway'
@@ -121,7 +122,8 @@ async function withConnector<T>(url: DatabaseUrl, res: FastifyReply, exec: (url:
     const parsedUrl = parseDatabaseUrl(url)
     const connector = getConnector(parsedUrl)
     if (connector) {
-        return await exec(parsedUrl, connector)
+        const allowedUrl = await allowedDatabaseUrl(parsedUrl)
+        return await exec(allowedUrl, connector)
     } else {
         return res.status(400).send({error: `Not supported database: ${parsedUrl.kind || url}`})
     }

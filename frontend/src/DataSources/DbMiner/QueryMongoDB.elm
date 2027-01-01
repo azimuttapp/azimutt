@@ -1,5 +1,6 @@
 module DataSources.DbMiner.QueryMongoDB exposing (addLimit, exploreColumn, exploreTable, findRow)
 
+import DataSources.DbMiner.SqlEscape as SqlEscape
 import Libs.Bool as Bool
 import Libs.Maybe as Maybe
 import Libs.Nel as Nel
@@ -21,7 +22,7 @@ exploreTable ( schema, table ) =
 
         query : String
         query =
-            filter |> Maybe.mapOrElse (\( field, value ) -> "{\"" ++ field ++ "\": \"" ++ value ++ "\"}") ""
+            filter |> Maybe.mapOrElse (\( field, value ) -> "{" ++ SqlEscape.jsonString field ++ ": " ++ SqlEscape.jsonString value ++ "}") ""
     in
     buildDb schema ++ "." ++ collection ++ ".find(" ++ query ++ ");\n"
 
@@ -34,9 +35,9 @@ exploreColumn ( schema, table ) column =
 
         whereClause : String
         whereClause =
-            filter |> Maybe.mapOrElse (\( field, value ) -> "\n  {\"$match\": {\"" ++ field ++ "\": {\"$eq\": \"" ++ value ++ "\"}}},") ""
+            filter |> Maybe.mapOrElse (\( field, value ) -> "\n  {\"$match\": {" ++ SqlEscape.jsonString field ++ ": {\"$eq\": " ++ SqlEscape.jsonString value ++ "}}},") ""
     in
-    buildDb schema ++ "." ++ collection ++ ".aggregate([" ++ whereClause ++ "\n  {\"$sortByCount\": \"$" ++ column.head ++ "\"},\n  {\"$project\": {\"_id\": 0, \"" ++ column.head ++ "\": \"$_id\", \"count\": \"$count\"}}\n]);\n"
+    buildDb schema ++ "." ++ collection ++ ".aggregate([" ++ whereClause ++ "\n  {\"$sortByCount\": " ++ SqlEscape.jsonString ("$" ++ column.head) ++ "},\n  {\"$project\": {\"_id\": 0, " ++ SqlEscape.jsonString column.head ++ ": \"$_id\", \"count\": \"$count\"}}\n]);\n"
 
 
 
@@ -56,8 +57,8 @@ findRow ( schema, table ) primaryKey =
 
             else
                 "{"
-                    ++ (filter |> Maybe.map (\( field, value ) -> "\"" ++ field ++ "\": \"" ++ value ++ "\"" ++ ", ") |> Maybe.withDefault "")
-                    ++ (primaryKey |> Nel.toList |> List.map (\c -> "\"" ++ c.column.head ++ "\": " ++ formatValue c.value) |> String.join ", ")
+                    ++ (filter |> Maybe.map (\( field, value ) -> SqlEscape.jsonString field ++ ": " ++ SqlEscape.jsonString value ++ ", ") |> Maybe.withDefault "")
+                    ++ (primaryKey |> Nel.toList |> List.map (\c -> SqlEscape.jsonString c.column.head ++ ": " ++ formatValue c.value) |> String.join ", ")
                     ++ "}"
     in
     buildDb schema ++ "." ++ collection ++ ".find(" ++ whereClause ++ ").limit(1);"
@@ -104,7 +105,7 @@ formatValue : DbValue -> String
 formatValue value =
     case value of
         DbString s ->
-            "\"" ++ s ++ "\""
+            SqlEscape.jsonString s
 
         DbInt i ->
             String.fromInt i

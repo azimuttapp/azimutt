@@ -10,7 +10,7 @@ import {
     EntityRef,
     SqlFragment,
 } from "@azimutt/models";
-import {buildSqlColumn, buildSqlTable} from "./helpers";
+import {buildSqlColumn, buildSqlTable, sqlName} from "./helpers";
 import {Conn} from "./connect";
 
 export const getTableStats = (ref: EntityRef) => async (conn: Conn): Promise<ConnectorEntityStats> => {
@@ -49,7 +49,7 @@ async function getSampleValues(conn: Conn, sqlTable: SqlFragment): Promise<{ [at
 
 async function getSampleValue(conn: Conn, sqlTable: SqlFragment, column: AttributeName): Promise<AttributeValue> {
     // select several raws to and then shuffle results to avoid showing samples from the same raw
-    const sql = `SELECT ${column} AS value FROM ${sqlTable} WHERE ${column} IS NOT NULL LIMIT 10;`
+    const sql = `SELECT ${sqlName(column)} AS value FROM ${sqlTable} WHERE ${sqlName(column)} IS NOT NULL LIMIT 10;`
     const rows = await conn.query<{ value: AttributeValue }>(sql)
     return rows.length > 0 ? shuffle(rows)[0].value : null
 }

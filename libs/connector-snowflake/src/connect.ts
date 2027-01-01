@@ -1,5 +1,5 @@
 import * as snowflake from "snowflake-sdk";
-import {Connection, ConnectionOptions, SnowflakeError, Statement} from "snowflake-sdk";
+import {Connection, ConnectionOptions, SnowflakeError, RowStatement} from "snowflake-sdk";
 import {AnyError} from "@azimutt/utils";
 import {
     AttributeValue,
@@ -21,7 +21,7 @@ export async function connect<T>(application: string, url: DatabaseUrlParsed, ex
                 return new Promise<T[]>((resolve, reject) => connection.execute({
                     sqlText: sql,
                     binds: parameters,
-                    complete: (err: SnowflakeError | undefined, stmt: Statement, rows: any[] | undefined) =>
+                    complete: (err: SnowflakeError | undefined, stmt: RowStatement, rows: any[] | undefined) =>
                         err ? reject(queryError(name, sql, err)) : resolve(rows || [] as T[])
                 }))
             }, r => r.length, opts)
@@ -33,7 +33,7 @@ export async function connect<T>(application: string, url: DatabaseUrlParsed, ex
                     binds: parameters,
                     // @ts-ignore
                     rowMode: 'array',
-                    complete: (err: SnowflakeError | undefined, stmt: Statement, rows: any[] | undefined) => err ? reject(queryError(name, sql, err)) : resolve({
+                    complete: (err: SnowflakeError | undefined, stmt: RowStatement, rows: any[] | undefined) => err ? reject(queryError(name, sql, err)) : resolve({
                         fields: stmt.getColumns().map(c => ({ index: c.getIndex(), name: c.getName(), type: c.getType() })),
                         rows: rows || []
                     })

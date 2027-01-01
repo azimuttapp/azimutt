@@ -71,6 +71,7 @@ defmodule Azimutt.Accounts.User do
     user
     |> cast(attrs, required ++ [:twitter_username, :confirmed_at])
     |> Slugme.generate_slug(:github_username)
+    |> validate_ends_with(:email, Azimutt.config(:require_email_ends_with))
     |> setup_onboarding()
     |> put_change(:last_signin, now)
     |> cast_embed(:data, required: true, with: &User.Data.changeset/2)
@@ -85,7 +86,6 @@ defmodule Azimutt.Accounts.User do
     |> Slugme.generate_slug(:name)
     # |> setup_onboarding() # no onboarding for Heroku users => rework on this
     |> put_change(:last_signin, now)
-    |> put_change(:confirmed_at, now)
     |> cast_embed(:data, required: true, with: &User.Data.changeset/2)
     |> validate_required(required)
   end
@@ -98,7 +98,6 @@ defmodule Azimutt.Accounts.User do
     |> Slugme.generate_slug(:name)
     # |> setup_onboarding() # no onboarding for Clever Cloud users => rework on this
     |> put_change(:last_signin, now)
-    |> put_change(:confirmed_at, now)
     |> cast_embed(:data, required: true, with: &User.Data.changeset/2)
     |> validate_required(required)
   end

@@ -18,7 +18,7 @@ defmodule AzimuttWeb.UserRegistrationController do
   def create(conn, %{"user" => user_params} = params) do
     now = DateTime.utc_now()
     auth_method = "password"
-    attrs = user_params |> Mapx.atomize() |> Map.put(:avatar, Faker.Avatar.image_url())
+    attrs = user_params |> Map.take(["name", "email", "password"]) |> Mapx.atomize() |> Map.put(:avatar, Faker.Avatar.image_url())
 
     user_result =
       RecaptchaSrv.validate(params["g-recaptcha-response"])

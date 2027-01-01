@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/connector-oracle",
   "description": "Connect to Oracle, extract schema, run analysis and queries",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [],

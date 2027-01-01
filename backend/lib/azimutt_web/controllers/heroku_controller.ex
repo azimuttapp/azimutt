@@ -31,6 +31,7 @@ defmodule AzimuttWeb.HerokuController do
   # https://devcenter.heroku.com/articles/building-an-add-on#the-provisioning-request-example-request
   # TODO: should update user when github login after heroku sso? (create heroku_auth & github_auth tables?)
   # TODO: get user_id also for better auth if user change email
+  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   def login(conn, %{"resource_id" => resource_id, "timestamp" => timestamp, "resource_token" => token, "email" => email, "app" => app}) do
     now = DateTime.utc_now()
     now_ts = System.os_time(:second)
@@ -53,8 +54,7 @@ defmodule AzimuttWeb.HerokuController do
     else
       with {:ok, resource} <- Heroku.get_resource(resource_id),
            {:ok, user} <-
-             Accounts.get_user_by_email(email)
-             |> Result.flat_map_error(fn _ -> Accounts.register_heroku_user(user_params, UserAuth.get_attribution(conn), now) end),
+             get_or_register_user(conn, resource_id, user_params, now),
            {:ok, resource} <- Heroku.set_app_if_needed(resource, app, now),
            {:ok, resource} <- Heroku.set_organization_if_needed(resource, user, now),
            {:ok, _} <- Heroku.add_member_if_needed(resource.organization, user) do
@@ -73,6 +73,12 @@ defmodule AzimuttWeb.HerokuController do
 
         {:error, :deleted} ->
           {:error, :gone}
+
+        {:error, :sso_login_required} ->
+          conn
+          |> put_layout({AzimuttWeb.LayoutView, "empty.html"})
+          |> put_root_layout({AzimuttWeb.LayoutView, "root_hfull.html"})
+          |> render("error_login_required.html", provider: "Heroku", email: email)
 
         {:error, :too_many_members} ->
           conn
@@ -115,6 +121,16 @@ defmodule AzimuttWeb.HerokuController do
       {:error, :forbidden}
     end
   end
+
+  defp get_or_register_user(conn, resource_id, user_params, now) do
+    case Accounts.get_user_for_sso("heroku", resource_id, user_params.email, conn.assigns.current_user) do
+      {:error, :not_found} -> Accounts.register_heroku_user(user_params, UserAuth.get_attribution(conn), now) |> Result.tap(&send_confirmation(conn, &1))
+      result -> result
+    end
+  end
+
+  # the SSO doesn't sign the email, so it has to be confirmed
+  defp send_confirmation(conn, user), do: Accounts.send_email_confirmation(user, &Routes.user_confirmation_url(conn, :confirm, &1))
 
   defp build_token(resource_id, salt, timestamp), do: Crypto.sha1("#{resource_id}:#{salt}:#{timestamp}")
 end

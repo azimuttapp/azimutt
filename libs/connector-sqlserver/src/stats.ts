@@ -10,7 +10,7 @@ import {
     EntityRef,
     SqlFragment,
 } from "@azimutt/models";
-import {buildColumnType, buildSqlColumn, buildSqlTable} from "./helpers";
+import {buildColumnType, buildSqlColumn, buildSqlTable, sqlName, sqlString} from "./helpers";
 import {Conn} from "./connect";
 
 export const getTableStats = (ref: EntityRef) => async (conn: Conn): Promise<ConnectorEntityStats> => {
@@ -49,7 +49,7 @@ async function getSampleValues(conn: Conn, sqlTable: SqlFragment): Promise<{ [at
 
 async function getSampleValue(conn: Conn, sqlTable: SqlFragment, column: AttributeName): Promise<AttributeValue> {
     // select several raws to and then shuffle results to avoid showing samples from the same raw
-    const sql = `SELECT TOP 10 ${column} AS value FROM ${sqlTable} WHERE ${column} IS NOT NULL;`
+    const sql = `SELECT TOP 10 ${sqlName(column)} AS value FROM ${sqlTable} WHERE ${sqlName(column)} IS NOT NULL;`
     const rows = await conn.query<{ value: AttributeValue }>(sql)
     return rows.length > 0 ? shuffle(rows)[0].value : null
 }
@@ -58,8 +58,8 @@ async function getColumnType(conn: Conn, ref: AttributeRef): Promise<AttributeTy
     const rows = await conn.query<{ type: string }>(`
         SELECT ${buildColumnType()} AS type
         FROM information_schema.COLUMNS
-        WHERE ${ref.schema ? `TABLE_SCHEMA='${ref.schema}' AND ` : ''}TABLE_NAME = '${ref.entity}'
-          AND COLUMN_NAME = '${ref.attribute[0]}';`, [])
+        WHERE ${ref.schema ? `TABLE_SCHEMA=${sqlString(ref.schema)} AND ` : ''}TABLE_NAME = ${sqlString(ref.entity)}
+          AND COLUMN_NAME = ${sqlString(ref.attribute[0])};`, [])
     return rows.length > 0 ? rows[0].type : 'unknown'
 }
 

@@ -95,6 +95,7 @@ defmodule AzimuttWeb do
       import Phoenix.View
 
       import AzimuttWeb.ErrorHelpers
+      import AzimuttWeb.ScriptHelpers
       import AzimuttWeb.Gettext
       alias AzimuttWeb.Router.Helpers, as: Routes
     end
