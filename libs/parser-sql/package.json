@@ -12,7 +12,7 @@
   "main": "./out/index.js",
   "types": "./out/index.d.ts",
   "scripts": {
-    "test": "vitest run",
+    "test": "tsc --project tsconfig.test.json && vitest run",
     "build": "rm -rf ./out && tsc && npm run build:browser",
     "build:docker": "npx tsc",
     "build:browser": "rollup --config rollup.config.ts --configPlugin typescript",
