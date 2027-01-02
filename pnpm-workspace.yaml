@@ -24,6 +24,7 @@ allowBuilds:
   elm-format: true
   esbuild: true
   libpq: true
+  elm: true
   "@parcel/watcher": false
   "@swc/core": false
   bufferutil: false

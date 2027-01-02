@@ -38,10 +38,6 @@ FROM --platform=linux/amd64 ${BUILDER_IMAGE} as builder
 # install build dependencies
 RUN apt-get update -y && apt-get install -y build-essential git curl wget && apt-get clean && rm -f /var/lib/apt/lists/*_*
 RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && apt-get install -y nodejs
-RUN wget -O - 'https://github.com/elm/compiler/releases/download/0.19.1/binary-for-linux-64-bit.gz' | gunzip -c >/usr/local/bin/elm
-
-# make the elm compiler executable
-RUN chmod +x /usr/local/bin/elm
 
 # prepare build dir
 WORKDIR /app
