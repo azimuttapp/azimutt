@@ -21,8 +21,7 @@ jobs:
         with:
           access_token: ${{ github.token }}
   test:
-    # `main` requires the check "🛠 Build and test (1.18, 27)", so keep this name for the target version of Node.js
-    name: "🛠 Build and test (${{ matrix.elixir }}, ${{ matrix.otp }}${{ matrix.node != 26 && format(', node {0}', matrix.node) || '' }})"
+    name: "🛠 Build and test"
     runs-on: ubuntu-latest
     env:
       MIX_ENV: test
@@ -96,3 +95,14 @@ jobs:
           PORT: 4000
           FILE_STORAGE_ADAPTER: local
         run: npm test
+
+  # the check required to merge in `main`: its name does not depend on the versions of the matrix
+  ci:
+    name: "✅ CI"
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check all the versions passed
+        run: test "${{ needs.test.result }}" = "success"
