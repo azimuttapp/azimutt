@@ -213,4 +213,4 @@ parseCommand statement =
 
 startsWith : String -> String -> Bool
 startsWith token text =
-    text |> Regex.matchI ("^" ++ token ++ "( |$)")
+    text |> Regex.matchI ("^" ++ token ++ "( |;|$)")

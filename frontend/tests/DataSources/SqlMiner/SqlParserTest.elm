@@ -260,6 +260,8 @@ suite =
                  , "INSERT OR IGNORE INTO users (id) VALUES (1);"
                  , "INSERT IGNORE INTO users (id) VALUES (1);"
                  , "COPY public.users (id) FROM stdin;"
+                 , "BEGIN;"
+                 , "COMMIT;"
                  ]
                     |> List.map (\sql -> testStatement ( parseCommand, sql ) sql (Ignored (Nel { index = 0, text = sql } [])))
                 )
