@@ -309,6 +309,31 @@ defmodule Azimutt.Organizations do
     end
   end
 
+  @doc "Seats of the organization, `nil` means no limit."
+  def allowed_seats(%Organization{} = organization, %OrganizationPlan{} = plan) do
+    # without Stripe no one can buy seats, so when people can't register by themselves, allow to invite all the users of the plan
+    if Azimutt.config(:disable_registration) && organization.plan_status in [nil, "no_stripe"] do
+      Azimutt.features().users[plan.id]
+    else
+      organization.plan_seats
+    end
+  end
+
+  @doc "Invitations that are not answered. When they are needed to register, expired ones are ignored as they don't work anymore."
+  def pending_invitations(%Organization{} = organization, now) do
+    organization.invitations
+    |> Enum.filter(fn invitation -> invitation.accepted_at == nil and invitation.cancel_at == nil and invitation.refused_at == nil end)
+    |> Enum.reject(fn invitation -> Azimutt.config(:disable_registration) && invitation_expired?(invitation, now) end)
+  end
+
+  @doc "When the registration is disabled, an invitation allows to create an account, so the limits of the plan have to be checked."
+  def can_invite?(%Organization{} = organization, %OrganizationPlan{} = plan, now) do
+    seats = allowed_seats(organization, plan)
+
+    !Azimutt.config(:disable_registration) ||
+      (!organization.is_personal && (seats == nil || length(organization.members) + length(pending_invitations(organization, now)) < seats))
+  end
+
   @doc "Invitations work until the end of their last day, but until the exact time when they are needed to register."
   def invitation_expired?(%OrganizationInvitation{} = invitation, now) do
     if Azimutt.config(:disable_registration) do

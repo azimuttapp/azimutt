@@ -7,9 +7,7 @@
         <% is_owner = Azimutt.Organizations.owner?(@organization, @current_user) %>
         <% user_rights = Azimutt.features().user_rights %>
         <% max_seats = Azimutt.features().users[@plan.id] %>
-        <%# without Stripe no one can buy seats, so when people can't register by themselves, allow to invite all the users of the plan %>
-        <% invite_only = Azimutt.config(:disable_registration) %>
-        <% plan_seats = if invite_only && @organization.plan_status in [nil, "no_stripe"], do: max_seats, else: @organization.plan_seats %>
+        <% plan_seats = Azimutt.Organizations.allowed_seats(@organization, @plan) %>
         <% used_seats = (Enum.count @organization.members) + (Enum.count @organization_invitations) %>
         <div class="text-center">
             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 48 48" aria-hidden="true">
@@ -98,7 +96,7 @@
                                         <% end %>
                                     </p>
                                     <p class="text-sm font-medium text-gray-500 truncate">Invitation pending</p>
-                                    <%= if invite_only do %>
+                                    <%= if Azimutt.config(:disable_registration) do %>
                                         <p class="text-xs text-gray-500 break-all">Link to register: <%= Routes.invitation_url(@conn, :show, organization_invitation.id) %></p>
                                     <% end %>
                                 </div>

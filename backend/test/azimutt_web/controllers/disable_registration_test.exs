@@ -169,6 +169,29 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert {"Join some name", %DateTime{}} = accept_expired(conn, admin, user)
     end
 
+    test "the plan limit is checked on the server when inviting people", %{conn: conn} do
+      set_config(instance_plans: ["free", "team"], organization_default_plan: "free")
+      admin = user_fixture()
+      organization = organization_fixture(admin)
+      personal = Repo.get_by(Organization, created_by_id: admin.id, is_personal: true)
+      invite = fn org, email -> conn |> log_in_user(admin) |> post("/organizations/#{org.id}/members", organization_invitation: %{sent_to: email}) end
+      invited = fn -> OrganizationInvitation |> Repo.all() |> Enum.map(& &1.sent_to) |> Enum.sort() end
+
+      assert invite.(organization, "a@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
+
+      set_config(organization_default_plan: "team")
+      team = organization_fixture(admin)
+      assert invite.(personal, "b@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
+      assert invited.() == []
+      for i <- 1..4, do: assert(invite.(team, "#{i}@acme.test") |> Phoenix.Controller.get_flash(:info) =~ "Invited")
+      assert invite.(team, "5@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
+      assert length(invited.()) == 4
+
+      # not checked by default
+      set_config(disable_registration: false)
+      for org <- [organization, personal, team], do: assert(invite.(org, "c@acme.test") |> Phoenix.Controller.get_flash(:info) =~ "Invited")
+    end
+
     test "an invitation is only for the invited email, and needs the link", %{conn: conn} do
       admin = user_fixture()
       invitation = invite(admin)
