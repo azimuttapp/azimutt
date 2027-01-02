@@ -85,7 +85,7 @@ IO.inspect(basic_project_file, label: "basic_project_file")
     banner: "/gallery/basic.png",
     tips: "Simple login/role schema. The easiest one, just enough play with Azimutt features.",
     description:
-      "A very simple schema, with only 4 tables to start playing with all the Azimutt features. It's not much but it's enough. Don't lose time understanding all the subtleties of a specific database just to experiment this new shinny Entity Relationship Diagram tool.",
+      "A very simple schema, with only 4 tables to start playing with all the Azimutt features. It's not much but it's enough. Don't lose time understanding all the subtleties of a specific database just to experiment this new shiny Entity Relationship Diagram tool.",
     analysis: """
     This database schema is not the most innovative one. But still, it's rich enough to experiment many [powerful features](/blog/how-to-explore-your-database-schema-with-azimutt) of Azimutt that make it a very special Entity Relationship Diagram targeted at real world databases.
 
