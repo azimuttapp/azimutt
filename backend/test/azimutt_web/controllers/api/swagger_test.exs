@@ -10,4 +10,10 @@ defmodule AzimuttWeb.Api.SwaggerTest do
     refute spec |> Map.has_key?("host")
     refute spec |> Map.has_key?("schemes")
   end
+
+  test "the API specification warns that requests are real", %{conn: conn} do
+    spec = conn |> get("/api/v1/swagger/swagger.json") |> response(200) |> Jason.decode!()
+
+    assert spec["info"]["description"] =~ "Requests sent from this page are real"
+  end
 end
