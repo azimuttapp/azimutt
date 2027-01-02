@@ -26,8 +26,8 @@ suite =
                 [ "CREATE TABLE users ( -- the users; all", "  id int, -- it's the id, \"quoted\"", "  name text /* ex: 'a', 'b' */ NOT NULL", "); -- end" ]
                 [ [ "CREATE TABLE users (", "id int,", "name text NOT NULL", ");" ] ]
             , testSplit "comment markers inside strings and identifiers"
-                [ "CREATE TABLE users (", "  a text DEFAULT '-- a', -- b", "  \"b--c\" text DEFAULT 'it''s /* b */',", "  `d/*e` text", ");" ]
-                [ [ "CREATE TABLE users (", "a text DEFAULT '-- a',", "\"b--c\" text DEFAULT 'it''s /* b */',", "`d/*e` text", ");" ] ]
+                [ "CREATE TABLE users (", "  a text DEFAULT '-- a', -- b", "  \"b--c\" text DEFAULT 'it''s /* b */',", "  `d/*e` text,", "  [f--g] int, -- h", "  i text[] DEFAULT ARRAY['j--k'] -- l", ");" ]
+                [ [ "CREATE TABLE users (", "a text DEFAULT '-- a',", "\"b--c\" text DEFAULT 'it''s /* b */',", "`d/*e` text,", "[f--g] int,", "i text[] DEFAULT ARRAY['j--k']", ");" ] ]
             , testSplit "full line comments"
                 [ "# comment", "-- comment", "/* comment */", "/* comment", "   it's */", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE TABLE users (id int);" ] ]
@@ -56,6 +56,12 @@ suite =
             [ testSplit "semicolon, blank line, comment and statement"
                 [ "COMMENT ON TABLE users IS 'a;", "", "-- b it''s", "CREATE TABLE c;", "d';", "CREATE TABLE posts (id int);" ]
                 [ [ "COMMENT ON TABLE users IS 'a;", "-- b it''s", "CREATE TABLE c;", "d';" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "double quotes"
+                [ "CREATE TABLE users (", "  name text COMMENT \"first;", "    it's -- text\"", ");" ]
+                [ [ "CREATE TABLE users (", "name text COMMENT \"first;", "it's -- text\"", ");" ] ]
+            , testSplit "operator after the string"
+                [ "CREATE VIEW v AS SELECT 'a", "b -- c", "d'='x' AS same;" ]
+                [ [ "CREATE VIEW v AS SELECT 'a", "b -- c", "d'='x' AS same;" ] ]
             , testSplit "backslash escapes"
                 [ "INSERT INTO users VALUES ('it\\'s -- a', 'b');", "INSERT INTO users VALUES ('a\\'); -- it's", "CREATE TABLE posts (id int);" ]
                 [ [ "INSERT INTO users VALUES ('it\\'s -- a', 'b');" ], [ "INSERT INTO users VALUES ('a\\');" ], [ "CREATE TABLE posts (id int);" ] ]

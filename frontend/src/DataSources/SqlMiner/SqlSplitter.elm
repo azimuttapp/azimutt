@@ -38,7 +38,7 @@ type End
 
 type Mode
     = InCode
-    | InString
+    | InString String -- the opening quote
     | InDollar String
     | InComment
     | InCopy
@@ -173,9 +173,9 @@ scanText tokenRegex delimiter next text scan =
                         else
                             scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match))
 
-                    else if token.match == "'" then
-                        if next |> closesString then
-                            { scan | text = scan.text ++ text, code = scan.code ++ before ++ "''", mode = InString, orphanQuote = True }
+                    else if token.match == "'" || token.match == "\"" then
+                        if next |> closesString token.match then
+                            { scan | text = scan.text ++ text, code = scan.code ++ before ++ "''", mode = InString token.match, orphanQuote = True }
 
                         else
                             scanText tokenRegex delimiter next after ({ scan | orphanQuote = True } |> add (before ++ token.match) (before ++ token.match))
@@ -189,8 +189,8 @@ scanText tokenRegex delimiter next text scan =
                     else
                         scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match))
 
-        InString ->
-            case text |> stringEnd of
+        InString quote ->
+            case text |> stringEnd quote of
                 Just end ->
                     scanText tokenRegex delimiter next (text |> String.dropLeft end) (scan |> add (text |> String.left end) "" |> setMode InCode)
 
@@ -239,33 +239,38 @@ trimRight scan =
 
 {-| Check the next quote is a closing one, otherwise the current quote is an orphan and should not hide the following statements.
 -}
-closesString : List SourceLine -> Bool
-closesString lines =
+closesString : String -> List SourceLine -> Bool
+closesString quote lines =
     case lines of
         [] ->
             False
 
         line :: next ->
-            if line.text |> String.contains "'" then
-                case line.text |> stringEnd of
+            if line.text |> String.contains quote then
+                case line.text |> stringEnd quote of
                     Just _ ->
                         True
 
                     Nothing ->
                         -- only escaped quotes: still in the string
-                        if line.text |> String.replace "''" "" |> String.replace "\\'" "" |> String.contains "'" then
+                        if line.text |> String.replace (quote ++ quote) "" |> String.replace ("\\" ++ quote) "" |> String.contains quote then
                             False
 
                         else
-                            closesString next
+                            closesString quote next
 
             else
-                closesString next
+                closesString quote next
 
 
-stringEnd : String -> Maybe Int
-stringEnd text =
-    [ standardStringEndRegex, backslashStringEndRegex ]
+stringEnd : String -> String -> Maybe Int
+stringEnd quote text =
+    (if quote == "'" then
+        [ standardStringEndRegex, backslashStringEndRegex ]
+
+     else
+        [ doubleQuoteEndRegex ]
+    )
         |> List.concatMap (\regex -> text |> Regex.findAtMost 1 regex)
         |> List.head
         |> Maybe.map (.match >> String.length)
@@ -434,11 +439,11 @@ regexI regex =
     Regex.fromStringWith { caseInsensitive = True, multiline = False } regex |> Maybe.withDefault Regex.never
 
 
-{-| strings (or orphan quote), identifiers, comments and dollar quotes (but not identifiers with dollars like `sys$log`)
+{-| strings (or orphan quotes), identifiers, comments and dollar quotes (but not identifiers with dollars like `sys$log`)
 -}
 tokens : String -> Regex
 tokens string =
-    regexI (string ++ "|'|\"[^\"]*\"|`[^`]*`|--.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
+    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
 
 
 standardTokenRegex : Regex
@@ -458,12 +463,17 @@ escapedQuoteRegex =
 
 standardStringEndRegex : Regex
 standardStringEndRegex =
-    regexI "^[^']*(?:''[^']*)*'(?=[\\s;,):|\\]]|$)"
+    regexI "^[^']*(?:''[^']*)*'(?=[\\s;,):|\\]=<>!+*]|$)"
 
 
 backslashStringEndRegex : Regex
 backslashStringEndRegex =
-    regexI "^[^'\\\\]*(?:(?:\\\\.|'')[^'\\\\]*)*'(?=[\\s;,):|\\]]|$)"
+    regexI "^[^'\\\\]*(?:(?:\\\\.|'')[^'\\\\]*)*'(?=[\\s;,):|\\]=<>!+*]|$)"
+
+
+doubleQuoteEndRegex : Regex
+doubleQuoteEndRegex =
+    regexI "^[^\"]*(?:\"\"[^\"]*)*\"(?=[\\s;,)]|$)"
 
 
 psqlCommandRegex : Regex
