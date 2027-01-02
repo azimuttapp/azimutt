@@ -529,4 +529,4 @@ blockRegex =
 
 nestingRegex : Regex
 nestingRegex =
-    regexI "(?:^|[^\\w$#@.`\"\\[])(?:END\\s+(?:IF|LOOP|WHILE|REPEAT|FOR)|BEGIN\\s*(?:;|TRAN|TRANSACTION|WORK|IMMEDIATE|EXCLUSIVE|DEFERRED|ISOLATION|READ)|(END)\\s+CASE|(BEGIN|CASE|END))(?![\\w$#@`\"\\]])"
+    regexI "(?:^|[^\\w\\u0080-\\uffff$#@.`\"\\[])(?:END\\s+(?:IF|LOOP|WHILE|REPEAT|FOR)|BEGIN\\s*(?:;|TRAN|TRANSACTION|WORK|IMMEDIATE|EXCLUSIVE|DEFERRED|ISOLATION|READ)|(END)\\s+CASE|(BEGIN|CASE|END))(?![\\w\\u0080-\\uffff$#@`\"\\]])"

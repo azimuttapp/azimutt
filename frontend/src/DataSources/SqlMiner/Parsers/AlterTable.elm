@@ -75,7 +75,7 @@ parseAlterTable statement =
             else if command |> Regex.matchI "^ADD\\s+FOREIGN\\s+KEY( |$)" then
                 command |> String.dropLeft 4 |> parseAlterTableAddConstraintForeignKey |> Result.map (ParsedForeignKey Nothing) |> Result.map (AddTableConstraint schemaName tableName)
 
-            else if command |> Regex.matchI "^ALTER\\s+COLUMN\\s+(?:\"[^\"]+\"|`[^`]+`|\\[[^\\]]+]|\\S+)\\s+ADD\\s+GENERATED( |$)" then
+            else if command |> Regex.matchI "^ALTER\\s+COLUMN\\s+(?:\"[^\"]+\"|`[^`]+`|\\[[^\\]]+]|\\S+)\\s+ADD\\s+GENERATED\\s+(?:ALWAYS|BY\\s+DEFAULT)\\s+AS\\s+IDENTITY(?:\\s*\\([^)]*\\))?\\s*$" then
                 Ok (IgnoredCommand command)
 
             else if command |> Regex.matchI "^ALTER\\s+COLUMN( |$)" then
