@@ -161,6 +161,14 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert html =~ "Send invite"
     end
 
+    test "an expired invitation can't be accepted, even on the same day", %{conn: conn} do
+      admin = user_fixture()
+      user = user_fixture_invited()
+      assert {"has expired", nil} = accept_expired(conn, admin, user)
+      set_config(disable_registration: false)
+      assert {"Join some name", %DateTime{}} = accept_expired(conn, admin, user)
+    end
+
     test "an invitation is only for the invited email, and needs the link", %{conn: conn} do
       admin = user_fixture()
       invitation = invite(admin)
@@ -254,6 +262,22 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       Organizations.create_organization_invitation(%{sent_to: @invited}, &"/invitations/#{&1}", organization.id, admin, DateTime.utc_now())
 
     invitation
+  end
+
+  defp user_fixture_invited do
+    set_config(disable_registration: false)
+    user = user_fixture(%{email: @invited})
+    set_config(disable_registration: true)
+    user
+  end
+
+  # returns what the invitation page shows, and when the invitation has been accepted
+  defp accept_expired(conn, admin, user) do
+    # a few microseconds ago, to be on the same day
+    invitation = invite(admin) |> Ecto.Changeset.change(expire_at: DateTime.utc_now()) |> Repo.update!()
+    html = conn |> log_in_user(user) |> get("/invitations/#{invitation.id}") |> html_response(200)
+    conn |> log_in_user(user) |> patch("/invitations/#{invitation.id}/accept")
+    {["has expired", "Join some name"] |> Enum.find(&(html =~ &1)), Repo.reload!(invitation).accepted_at}
   end
 
   defp register(conn, email, invitation_id \\ nil) do

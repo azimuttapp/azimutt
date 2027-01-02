@@ -304,8 +304,17 @@ defmodule Azimutt.Organizations do
       invitation.cancel_at != nil -> "already_canceled"
       invitation.accepted_at != nil -> "already_accepted"
       invitation.refused_at != nil -> "already_refused"
-      Date.compare(invitation.expire_at, now) == :lt -> "already_expired"
+      invitation_expired?(invitation, now) -> "already_expired"
       true -> false
+    end
+  end
+
+  @doc "Invitations work until the end of their last day, but until the exact time when they are needed to register."
+  def invitation_expired?(%OrganizationInvitation{} = invitation, now) do
+    if Azimutt.config(:disable_registration) do
+      DateTime.compare(invitation.expire_at, now) != :gt
+    else
+      Date.compare(invitation.expire_at, now) == :lt
     end
   end
 
