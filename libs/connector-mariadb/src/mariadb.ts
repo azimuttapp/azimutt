@@ -325,13 +325,19 @@ export type RawCheck = {
 }
 
 export const getChecks = (opts: ConnectorSchemaOpts) => async (conn: Conn): Promise<RawCheck[]> => {
+    // `CHECK_CONSTRAINTS` was added in MariaDB 10.2.22 and 10.3.10
+    const checkTable = await conn.query<{ column_name: string }>(
+        `SELECT COLUMN_NAME AS column_name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = 'CHECK_CONSTRAINTS' AND COLUMN_NAME = 'TABLE_NAME';`, [], 'hasCheckConstraints'
+    ).catch(handleError(`Failed to get checks`, [], opts))
+    if (checkTable.length === 0) return []
+    // check names are unique by table, not by schema
     return conn.query<RawCheck>(
         `SELECT c.CONSTRAINT_NAME AS constraint_name
               , c.TABLE_SCHEMA    AS table_schema
               , c.TABLE_NAME      AS table_name
               , ch.CHECK_CLAUSE   AS definition
          FROM information_schema.TABLE_CONSTRAINTS c
-                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME
+                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME AND ch.TABLE_NAME = c.TABLE_NAME
          WHERE c.CONSTRAINT_TYPE = 'CHECK' AND ${scopeWhere({schema: 'c.TABLE_SCHEMA', entity: 'c.TABLE_NAME'}, opts)}
          ORDER BY table_schema, table_name, constraint_name;`, [], 'getChecks'
     ).catch(handleError(`Failed to get checks`, [], opts))
