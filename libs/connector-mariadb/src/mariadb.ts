@@ -259,7 +259,7 @@ export const getConstraintColumns = (opts: ConnectorSchemaOpts) => async (conn: 
          WHERE c.CONSTRAINT_TYPE != 'CHECK' AND ${scopeWhere({schema: 'c.TABLE_SCHEMA', entity: 'c.TABLE_NAME'}, opts)}
          UNION
          SELECT i.INDEX_NAME   AS constraint_name
-              , "INDEX"        AS constraint_type
+              , 'INDEX'        AS constraint_type
               , i.TABLE_SCHEMA AS table_schema
               , i.TABLE_NAME   AS table_name
               , i.COLUMN_NAME  AS column_name
