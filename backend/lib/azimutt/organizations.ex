@@ -219,6 +219,36 @@ defmodule Azimutt.Organizations do
     |> Repo.one()
   end
 
+  @doc "Get an invitation only if it can be used to register."
+  def get_pending_invitation(id, now) do
+    if is_binary(id) && Uuid.valid?(id) do
+      pending_invitations_query(now) |> where([oi], oi.id == ^id) |> Repo.one() |> Result.from_nillable()
+    else
+      {:error, :not_found}
+    end
+  end
+
+  @doc "Ids of the invitations allowing this email to register, locked until the end of the transaction so they can't be used twice."
+  def lock_pending_invitations(email, now) when is_binary(email),
+    do: pending_invitations_query(now) |> where([oi], oi.sent_to == ^email) |> lock([oi], fragment("FOR UPDATE OF ?", oi)) |> select([oi], oi.id) |> Repo.all()
+
+  def lock_pending_invitations(_email, _now), do: []
+
+  @doc "Save who registered with these invitations: they can't be used to register anymore, but can still be accepted or refused."
+  def set_invitations_user(ids, %User{} = user),
+    do: OrganizationInvitation |> where([oi], oi.id in ^ids) |> Repo.update_all(set: [answered_by_id: user.id])
+
+  # `answered_by` is set when the invitation is used to register, or when it's answered
+  defp pending_invitations_query(now) do
+    OrganizationInvitation
+    |> join(:inner, [oi], o in Organization, on: o.id == oi.organization_id and is_nil(o.deleted_at))
+    |> where([oi], oi.expire_at > ^now and is_nil(oi.cancel_at) and is_nil(oi.accepted_at) and is_nil(oi.refused_at) and is_nil(oi.answered_by_id))
+  end
+
+  @doc "Can this invitation (not answered yet) be used to register?"
+  def registration_invitation?(%OrganizationInvitation{} = invitation, now),
+    do: DateTime.compare(invitation.expire_at, now) == :gt && invitation.answered_by_id == nil
+
   def create_organization_invitation(attrs, url_fun, organization_id, current_user, now) when is_function(url_fun, 1) do
     %OrganizationInvitation{}
     |> OrganizationInvitation.create_changeset(attrs, organization_id, current_user, Timex.shift(now, days: 7))
@@ -288,6 +318,16 @@ defmodule Azimutt.Organizations do
       invitation.refused_at != nil -> "already_refused"
       Date.compare(invitation.expire_at, now) == :lt -> "already_expired"
       true -> false
+    end
+  end
+
+  @doc "Seats of the organization, `nil` means no limit."
+  def allowed_seats(%Organization{} = organization, %OrganizationPlan{} = plan) do
+    # without Stripe no one can buy seats, so when people can't register by themselves, allow to invite all the users of the plan
+    if Azimutt.config(:disable_registration) && organization.plan_status in [nil, "no_stripe"] do
+      Azimutt.features().users[plan.id]
+    else
+      organization.plan_seats
     end
   end
 

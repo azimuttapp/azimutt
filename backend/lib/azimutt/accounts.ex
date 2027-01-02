@@ -67,30 +67,45 @@ defmodule Azimutt.Accounts do
     User.password_creation_changeset(user, attrs, now, hash_password: false)
   end
 
-  def register_password_user(attrs, attribution, now) do
+  @doc """
+  Can anyone create an account? If not (see `DISABLE_REGISTRATION`), only invited people can.
+
+  The first account is always possible, otherwise a new instance can't be used.
+  """
+  def registration_open?, do: !Azimutt.config(:disable_registration) || !Repo.exists?(User)
+
+  @doc "`invitation_id` comes from the invitation link. It does not prove the access to the email: organization owners can also see the link."
+  def register_password_user(attrs, attribution, now, invitation_id \\ nil) do
     %User{}
     |> User.password_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("password")
+    |> register_user("password", fn ->
+      ids = Organizations.lock_pending_invitations(attrs[:email], now)
+      if(invitation_id in ids, do: ids, else: [])
+    end)
   end
 
   def register_github_user(user_attrs, profile_attrs, attribution, now) do
     %User{}
     |> User.github_creation_changeset(user_attrs |> with_data(attribution), now)
-    |> register_user("github")
+    # without the invitation link, the email has to be verified by GitHub
+    |> register_user("github", fn -> if(user_attrs[:confirmed_at], do: Organizations.lock_pending_invitations(user_attrs[:email], now), else: []) end)
     |> Result.tap(fn user -> create_profile(user, profile_attrs) end)
   end
 
   def register_clever_cloud_user(attrs, attribution, now) do
     %User{}
     |> User.clever_cloud_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("clever_cloud")
+    |> register_user("clever_cloud", &no_invitation/0)
   end
 
   def register_heroku_user(attrs, attribution, now) do
     %User{}
     |> User.heroku_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("heroku")
+    |> register_user("heroku", &no_invitation/0)
   end
+
+  # add-ons SSO don't sign the email, so an invitation can't be trusted
+  defp no_invitation, do: []
 
   defp with_data(attrs, attribution) do
     if attribution do
@@ -104,9 +119,12 @@ defmodule Azimutt.Accounts do
     end
   end
 
-  defp register_user(changeset, method) do
+  # every account creation goes through here, `get_invitations` is called only when the registration is disabled
+  defp register_user(changeset, method, get_invitations) do
     Ecto.Multi.new()
-    |> Ecto.Multi.insert(:user, changeset)
+    |> Ecto.Multi.run(:registration, fn _repo, _changes -> check_registration(get_invitations) end)
+    |> Ecto.Multi.insert(:user, fn _changes -> changeset end)
+    |> Ecto.Multi.run(:invitations, fn _repo, %{registration: ids, user: user} -> {:ok, if(ids != [], do: Organizations.set_invitations_user(ids, user))} end)
     |> Ecto.Multi.run(:organization, fn _repo, %{user: user} -> Organizations.create_personal_organization(user) end)
     |> Repo.transaction()
     |> case do
@@ -119,6 +137,9 @@ defmodule Azimutt.Accounts do
 
         {:ok, user}
 
+      {:error, :registration, err, _} ->
+        {:error, err}
+
       {:error, :user, changeset, _} ->
         {:error, changeset}
 
@@ -128,6 +149,27 @@ defmodule Azimutt.Accounts do
       {:error, :organization, err, _} ->
         Logger.error("Can't create personal organization with #{method} registration: #{inspect(err)}")
         {:error, {:organization, "Can't create your organization"}}
+    end
+  end
+
+  # returns the ids of the invitations used to register
+  defp check_registration(get_invitations) do
+    if Azimutt.config(:disable_registration) do
+      ids = get_invitations.()
+      if(ids != [] || first_user?(), do: {:ok, ids}, else: {:error, :registration_disabled})
+    else
+      {:ok, []}
+    end
+  end
+
+  # the lock is kept until the end of the transaction: with concurrent registrations, only one can be the first
+  @first_user_lock 348
+  defp first_user? do
+    if Repo.exists?(User) do
+      false
+    else
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [@first_user_lock])
+      !Repo.exists?(User)
     end
   end
 

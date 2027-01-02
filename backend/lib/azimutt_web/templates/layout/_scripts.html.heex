@@ -3,7 +3,9 @@
         try {
         window.top.location.href // fail in iframe, avoid tracking errors
         !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags group".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-        const withoutParams = value => typeof value === 'string' && /^https?:\/\//.test(value) ? value.split(/[?#]/)[0] : value
+        // invitation links allow to register
+        const withoutInvitation = value => value.replace(/(invitations?(?:\/|=|%2F|%3D)|\/members\/)[0-9a-f-]{36}/gi, '$1:id')
+        const withoutParams = value => typeof value !== 'string' ? value : withoutInvitation(/^https?:\/\//.test(value) ? value.split(/[?#]/)[0] : value)
         const privatePage = <%= !assigns[:public_page] %>
         // attributes can have table names, tokens...
         const maskAttributeFn = (name, value) => /^(title|id|name|alt|placeholder|value|label|for|content|srcdoc|aria-.*|data-.*|phx-.*)$/i.test(name) ? '***' : withoutParams(value)
@@ -24,9 +26,9 @@
             // remove url params everywhere, they can have database urls with credentials or project tokens
             mask_personal_data_properties: true,
             disable_capture_url_hashes: true,
-            custom_personal_data_properties: ['database','sql','prisma','json','aml','project','sample','name','storage','token','url','gateway','auth-token','project-url','database-source','sql-source','json-source','prisma-source','aml-source','source-url'],
+            custom_personal_data_properties: ['invitation','database','sql','prisma','json','aml','project','sample','name','storage','token','url','gateway','auth-token','project-url','database-source','sql-source','json-source','prisma-source','aml-source','source-url'],
             before_send: event => {
-                const clean = v => typeof v === 'string' ? v.replace(/(https?:\/\/[^\s"'?#]*)[?#][^\s"']*/g, '$1') :
+                const clean = v => typeof v === 'string' ? withoutInvitation(v.replace(/(https?:\/\/[^\s"'?#]*)[?#][^\s"']*/g, '$1')) :
                     Array.isArray(v) ? v.map(clean) :
                     v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [clean(k), clean(x)])) : v
                 if (!event) return event

@@ -5,6 +5,7 @@ defmodule AzimuttWeb.Utils.ControllerHelpers do
   alias Azimutt.Organizations
   alias Azimutt.Organizations.Organization
   alias Azimutt.Organizations.OrganizationPlan
+  alias Azimutt.Utils.Uuid
 
   def for_owners(conn, %Organization{} = organization, %User{} = current_user, exec) do
     if Organizations.owner?(organization, current_user) do
@@ -31,6 +32,16 @@ defmodule AzimuttWeb.Utils.ControllerHelpers do
       response_html(conn, organization, "#{feature.name} not supported in #{plan.name} plan.")
     end
   end
+
+  @doc "Plug answering not found for an invalid id, an exception from the query would have the invitation link in its message."
+  def check_invitation_id(conn, _opts) do
+    if Uuid.valid?(conn.params["invitation_id"]),
+      do: conn,
+      else: conn |> AzimuttWeb.FallbackController.call({:error, :not_found}) |> halt()
+  end
+
+  def registration_disabled_message,
+    do: "Registration is disabled on this instance. Ask an organization owner to invite you, then open the invitation link and register with the invited email."
 
   @doc "Best effort user facing message for any error shape, never fails: it's used in error paths."
   def to_message(%Ecto.Changeset{} = changeset), do: changeset |> changeset_errors() |> Enum.join(", ")

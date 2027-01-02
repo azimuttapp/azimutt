@@ -7,8 +7,9 @@ defmodule AzimuttWeb.OrganizationMemberController do
   alias Azimutt.Organizations.OrganizationMember
   alias Azimutt.Organizations.OrganizationPlan
   alias Azimutt.Utils.Uuid
-  import AzimuttWeb.Utils.ControllerHelpers, only: [for_owners: 4, with_feature: 5]
+  import AzimuttWeb.Utils.ControllerHelpers, only: [check_invitation_id: 2, for_owners: 4, with_feature: 5]
   action_fallback AzimuttWeb.FallbackController
+  plug :check_invitation_id when action == :cancel_invitation
 
   def index(conn, %{"organization_organization_id" => org_id}) do
     {now, current_user} = {DateTime.utc_now(), conn.assigns.current_user}

@@ -19,8 +19,12 @@
                         </.form>
                     </div>
                     <div class="mt-2 px-2 text-center text-gray-500">
-                        Don't have an account?
-                        <%= link "Register", to: Routes.user_registration_path(@conn, :new), class: "font-bold text-gray-800" %>
+                        <%= if @register_path do %>
+                            Don't have an account?
+                            <%= link "Register", to: @register_path, class: "font-bold text-gray-800" %>
+                        <% else %>
+                            Don't have an account? Ask an organization owner to invite you.
+                        <% end %>
                     </div>
                     <div class="mt-2 px-2 text-center text-gray-500 text-sm underline">
                         <%= link "Forgot your password?", to: Routes.user_reset_password_path(@conn, :new) %>

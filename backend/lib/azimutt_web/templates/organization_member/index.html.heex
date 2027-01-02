@@ -7,7 +7,7 @@
         <% is_owner = Azimutt.Organizations.owner?(@organization, @current_user) %>
         <% user_rights = Azimutt.features().user_rights %>
         <% max_seats = Azimutt.features().users[@plan.id] %>
-        <% plan_seats = @organization.plan_seats %>
+        <% plan_seats = Azimutt.Organizations.allowed_seats(@organization, @plan) %>
         <% used_seats = (Enum.count @organization.members) + (Enum.count @organization_invitations) %>
         <div class="text-center">
             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 48 48" aria-hidden="true">
@@ -34,6 +34,8 @@
                   <% used_seats == plan_seats && plan_seats < max_seats -> %>
                     You are using all of your seats.<br>
                     <a href={Routes.organization_billing_path(@conn, :index, @organization, source: "members")} {if @organization.clever_cloud_resource, do: [target: "_blank"], else: []} class="underline text-indigo-600 hover:text-indigo-900">Add some</a> to invite more people.
+                  <% plan_seats == nil -> %>
+                    You can invite more people.
                   <% used_seats < plan_seats -> %>
                     You have <b><%= Azimutt.Utils.Stringx.pluralize(plan_seats - used_seats, "remaining seat") %></b> in your plan.<br>
                     You can invite more people.
@@ -94,6 +96,9 @@
                                         <% end %>
                                     </p>
                                     <p class="text-sm font-medium text-gray-500 truncate">Invitation pending</p>
+                                    <%= if Azimutt.config(:disable_registration) && Azimutt.Organizations.registration_invitation?(organization_invitation, DateTime.utc_now()) do %>
+                                        <p class="text-xs text-gray-500 break-all">Link to register: <%= Routes.invitation_url(@conn, :show, organization_invitation.id) %></p>
+                                    <% end %>
                                 </div>
                             </div>
                             <div class="flex-shrink-0 text-gray-400">
