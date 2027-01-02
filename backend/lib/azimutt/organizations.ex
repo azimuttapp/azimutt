@@ -329,12 +329,12 @@ defmodule Azimutt.Organizations do
   @doc """
   When the registration is disabled, an invitation allows to create an account, so the limits of the plan have to be checked.
 
-  The organization is locked and reloaded: parallel requests can't exceed the limits, and its seats are up to date.
+  The organization is locked and reloaded: parallel requests (invite or accept) can't exceed the limits, and its seats are up to date.
   """
   def create_limited_invitation(attrs, url_fun, %Organization{} = organization, %OrganizationPlan{} = plan, %User{} = current_user, now) do
     if Azimutt.config(:disable_registration) do
       Repo.transaction(fn ->
-        Organization |> where([o], o.id == ^organization.id) |> lock("FOR NO KEY UPDATE") |> Repo.one()
+        Organization |> where([o], o.id == ^organization.id) |> lock("FOR UPDATE") |> Repo.one()
 
         with {:ok, fresh} <- get_organization(organization.id, current_user),
              true <- seat_left?(fresh, plan, now) || {:error, :no_seat_left},

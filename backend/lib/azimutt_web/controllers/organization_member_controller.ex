@@ -46,6 +46,10 @@ defmodule AzimuttWeb.OrganizationMemberController do
             |> put_flash(:error, "You can't invite more people in #{organization.name} with the #{plan.name} plan.")
             |> redirect(to: Routes.organization_member_path(conn, :index, organization))
 
+          # deleted or left in the meantime
+          {:error, :not_found} ->
+            {:error, :not_found}
+
           {:error, %Ecto.Changeset{} = changeset} ->
             render_index(conn, organization, plan, changeset)
         end

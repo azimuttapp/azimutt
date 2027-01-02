@@ -192,6 +192,8 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       {:ok, plan} = Organizations.get_organization_plan(team, admin)
       stale = %{team | members: [], invitations: [], plan_status: "manual", plan_seats: 100}
       assert {:error, :no_seat_left} = Organizations.create_limited_invitation(%{sent_to: "6@acme.test"}, & &1, stale, plan, admin, DateTime.utc_now())
+      # not a member anymore
+      assert {:error, :not_found} = Organizations.create_limited_invitation(%{sent_to: "6@acme.test"}, & &1, stale, plan, user_fixture_invited(), DateTime.utc_now())
       # other errors are still shown
       assert invite.(organization_fixture(admin), "") |> html_response(200) =~ "can&#39;t be blank"
 
