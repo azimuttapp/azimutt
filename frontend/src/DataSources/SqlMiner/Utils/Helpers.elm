@@ -7,7 +7,7 @@ import Libs.Regex as Regex
 
 parseIndexDefinition : String -> Result (List ParseError) (List SqlColumnName)
 parseIndexDefinition definition =
-    case definition |> Regex.matches ("^\\((?<columns>[^)]+)\\)" ++ deferrable ++ ".*$") of
+    case definition |> Regex.matches ("^(?:NULLS\\s+(?:NOT\\s+)?DISTINCT\\s*)?\\((?<columns>[^)]+)\\)" ++ deferrable ++ ".*$") of
         (Just columns) :: [] ->
             Ok (columns |> String.split "," |> List.map String.trim)
 

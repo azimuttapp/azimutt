@@ -91,6 +91,9 @@ suite =
             , testStatement ( parseAlterTable, "row level security" )
                 "alter table users enable row level security;"
                 (IgnoredCommand "enable row level security")
+            , testStatement ( parseAlterTable, "add generated identity" )
+                "ALTER TABLE public.users ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME public.users_id_seq START WITH 1 CACHE 1 );"
+                (IgnoredCommand "ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME public.users_id_seq START WITH 1 CACHE 1 )")
             , testStatement ( parseAlterTable, "with check" )
                 "ALTER TABLE [dbo].[Account]  WITH CHECK ADD  CONSTRAINT [FK_1] FOREIGN KEY([PayoutAccountId]) REFERENCES dbo.Payout.AccountId;"
                 (AddTableConstraint (Just "dbo") "Account" (ParsedForeignKey (Just "FK_1") { head = { column = "PayoutAccountId", ref = { column = Nothing, schema = Just "dbo", table = "Payout" } }, tail = [] }))
@@ -99,6 +102,9 @@ suite =
             [ testSql ( parseAlterTableAddConstraint, "unique" )
                 "add constraint `no_duplicate_tags` unique (`task_ulid`, `tag`)"
                 (ParsedUnique "no_duplicate_tags" { columns = Nel "task_ulid" [ "tag" ], definition = "(`task_ulid`, `tag`)" })
+            , testSql ( parseAlterTableAddConstraint, "unique nulls not distinct" )
+                "ADD CONSTRAINT users_unique UNIQUE NULLS NOT DISTINCT (first_name, last_name)"
+                (ParsedUnique "users_unique" { columns = Nel "first_name" [ "last_name" ], definition = "NULLS NOT DISTINCT (first_name, last_name)" })
             ]
         , describe "parseAlterTableAddConstraintForeignKey"
             [ testSql ( parseAlterTableAddConstraintForeignKey, "with on delete" )
