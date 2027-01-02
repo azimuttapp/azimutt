@@ -42,6 +42,19 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert conn |> register("other@acme.test", invitation.id) |> redirected_to() == "/home"
     end
 
+    test "members page works before the seats are computed, and doesn't change after", %{conn: conn} do
+      set_config(organization_default_plan: "pro", instance_plans: ["pro"])
+      admin = user_fixture()
+      invitation = invite(admin)
+      path = "/organizations/#{invitation.organization_id}/members"
+      assert conn |> log_in_user(admin) |> get(path) |> html_response(200) =~ "You can invite more people"
+
+      html = conn |> log_in_user(admin) |> get(path) |> html_response(200)
+      assert html =~ "You are using more seats than allowed by your plan"
+      refute html =~ "Send invite"
+      refute html =~ "Link to register"
+    end
+
     test "invalid registrations show errors", %{conn: conn} do
       assert conn |> register("bad") |> html_response(200) =~ "must have the @ sign and no spaces"
       assert_raise Phoenix.ActionClauseError, fn -> conn |> post("/register", %{}) end
