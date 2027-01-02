@@ -357,6 +357,13 @@ const allTokens: TokenType[] = [WhiteSpace, ...keywordTokens, ...charTokens, ...
 const defaultPos: number = -1 // used when error position is undefined
 
 class PostgresParser extends EmbeddedActionsParser {
+    // chevrotain infers the union of all the alternatives, keep them untyped as the type of each rule is declared
+    protected override OR(alternatives: any): any { return super.OR(alternatives) }
+    protected override OR2(alternatives: any): any { return super.OR2(alternatives) }
+    protected override OR3(alternatives: any): any { return super.OR3(alternatives) }
+    protected override OR4(alternatives: any): any { return super.OR4(alternatives) }
+    protected override OR5(alternatives: any): any { return super.OR5(alternatives) }
+
     // top level
     statementsRule: () => StatementsAst
     // statements

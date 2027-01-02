@@ -7,7 +7,13 @@ import {IncomingHttpHeaders} from "node:http"
  *  - `azimutt.app`: this host with any protocol and port
  */
 export function parseList(value: string | undefined): string[] {
-    return (value || '').split(',').map(v => v.trim().replace(/\/+$/, '').toLowerCase()).filter(v => !!v)
+    return (value || '').split(',').map(v => removeTrailingSlashes(v.trim()).toLowerCase()).filter(v => !!v)
+}
+
+function removeTrailingSlashes(value: string): string {
+    let end = value.length
+    while (value[end - 1] === '/') end--
+    return value.slice(0, end)
 }
 
 export function isOriginAllowed(allowed: string[], origin: string): boolean {

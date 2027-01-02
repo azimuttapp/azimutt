@@ -2,7 +2,7 @@ import {z} from "zod";
 import {LegacyOrganizationId, LegacyProjectId} from "@azimutt/models";
 
 export type TrackDetails = { [key: string]: string | number | boolean | null };
-export const TrackDetails = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))
+export const TrackDetails = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
 
 export interface TrackEvent {
     name: string

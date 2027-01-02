@@ -91,7 +91,7 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
         doc: undefined,
         stats: removeUndefined({
             name: conn.url.db || database.database,
-            kind: DatabaseKind.Enum.postgres,
+            kind: DatabaseKind.enum.postgres,
             version: database.version,
             size: database.blks_read * blockSize,
         }),

@@ -7,3 +7,39 @@ packages:
   - "frontend"
   - "gateway"
   - "libs/*"
+
+# default value, but electron-forge (desktop app) requires to have it defined
+hoistPattern:
+  - "*"
+
+# wait before using a new version, most of the compromised ones are removed in a few days
+minimumReleaseAge: 20160 # 14 days
+minimumReleaseAgeExclude:
+  - "@azimutt/*"
+
+# install scripts are ignored, except the needed ones
+allowBuilds:
+  couchbase: true
+  electron-winstaller: true
+  elm-format: true
+  esbuild: true
+  libpq: true
+  elm: true
+  "@parcel/watcher": false
+  "@swc/core": false
+  bufferutil: false
+  es5-ext: false
+  oracledb: false
+  protobufjs: false
+  utf-8-validate: false
+
+# fixed versions of packages required in a vulnerable version by others, even in their last release
+overrides:
+  "@tailwindcss/typography>postcss-selector-parser": "^6.1.6"
+  "cross-spawn@<6.0.8": "^6.0.10"
+  "elm-live>http-proxy": "^1.18.1"
+  "elm-live>serve-static": "^1.16.3"
+  "elm-live>ws": "^7.5.16"
+  "elm-go>serve-static": "^1.16.3"
+  "elm-go>ws": "^7.5.16"
+  "elm-spa>terser": "^5.51.4"

@@ -1,17 +1,18 @@
 {
   "compilerOptions": {
     "module": "commonjs",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
+    "types": ["node"],
     "target": "ES2021",
-    "baseUrl": ".",
+    "rootDir": ".",
     "outDir": "dist",
-    "paths": {"*": ["node_modules/*"]},
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "allowJs": true,
     "sourceMap": true,
     "skipLibCheck": true,
-    "noImplicitAny": true,
+    "strict": false,
+    "noImplicitAny": true
   },
   "include": ["src/**/*", "*.ts"]
 }

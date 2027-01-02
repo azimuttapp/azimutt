@@ -4,7 +4,7 @@ import {generatePrisma, parsePrisma} from "./prisma";
 
 describe('prisma', () => {
     test('empty schema', () => {
-        expect(parsePrisma('').result).toEqual({extra: {source: 'Prisma parser <0.1.1>'}})
+        expect(parsePrisma('').result).toEqual({extra: {source: 'Prisma parser <0.2.0>'}})
         expect(generatePrisma({})).toEqual('Prisma generator not implemented')
     })
     test('basic schema', () => {
@@ -70,7 +70,7 @@ model Post {
                 src: {entity: 'Post', attrs: [['authorId']]},
                 ref: {entity: 'User', attrs: [['id']]},
             }],
-            extra: {source: 'Prisma parser <0.1.1>'},
+            extra: {source: 'Prisma parser <0.2.0>'},
         }
         expect(parsed.result).toEqual(expected)
     })
@@ -149,7 +149,7 @@ type Photo {
                     {name: 'url', type: 'String'},
                 ]}
             ],
-            extra: {source: 'Prisma parser <0.1.1>'}
+            extra: {source: 'Prisma parser <0.2.0>'}
         }
         expect(parsed.result).toEqual(expected)
     })
@@ -186,7 +186,7 @@ model Post {
                 src: {schema: 'public', entity: 'posts', attrs: [['author_id']]},
                 ref: {schema: 'public', entity: 'users', attrs: [['_id']]},
             }],
-            extra: {source: 'Prisma parser <0.1.1>'}
+            extra: {source: 'Prisma parser <0.2.0>'}
         }
         expect(parsed.result).toEqual(expected)
     })

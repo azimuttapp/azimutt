@@ -7,6 +7,7 @@ describe('origins', () => {
     test('parseList', () => {
         expect(parseList(undefined)).toEqual([])
         expect(parseList(' https://Azimutt.app/, localhost,')).toEqual(['https://azimutt.app', 'localhost'])
+        expect(parseList('https://azimutt.app///,//')).toEqual(['https://azimutt.app'])
     })
     test('isOriginAllowed', () => {
         const allowed = parseList('https://azimutt.app,localhost,https://azimutt.mycompany.com/home')

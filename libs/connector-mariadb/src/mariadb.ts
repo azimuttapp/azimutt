@@ -83,7 +83,7 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
         doc: undefined,
         stats: removeUndefined({
             name: conn.url.db,
-            kind: DatabaseKind.Enum.mariadb,
+            kind: DatabaseKind.enum.mariadb,
             version: undefined,
             size: undefined,
         }),

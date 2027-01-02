@@ -1,7 +1,7 @@
 {
   "name": "@azimutt/aml",
   "description": "Parse and Generate AML: the easiest language to define database schema.",
-  "version": "0.1.10",
+  "version": "0.2.0",
   "license": "MIT",
   "homepage": "https://azimutt.app/aml",
   "keywords": [
@@ -11,10 +11,13 @@
     "parser"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "main": "./out/index.js",
   "types": "./out/index.d.ts",
   "scripts": {
-    "test": "jest",
+    "test": "tsc --project tsconfig.test.json && vitest run",
     "build": "rm -rf ./out && tsc && npm run build:browser",
     "build:docker": "npx tsc",
     "build:browser": "rollup --config rollup.config.ts --configPlugin typescript",
@@ -23,22 +26,19 @@
   "dependencies": {
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "chevrotain": "10.5.0"
+    "chevrotain": "13.5.0"
   },
   "devDependencies": {
-    "@chevrotain/types": "^10.5.0",
-    "@jest/globals": "^29.7.0",
-    "@rollup/plugin-commonjs": "^28.0.1",
-    "@rollup/plugin-json": "^6.1.0",
-    "@rollup/plugin-node-resolve": "^15.3.0",
-    "@rollup/plugin-terser": "^0.4.4",
-    "@rollup/plugin-typescript": "^12.1.1",
-    "@types/jest": "^29.5.14",
-    "@types/node": "^22.10.1",
-    "jest": "^29.7.0",
-    "rollup": "^4.28.0",
-    "ts-jest": "^29.2.5",
-    "typescript": "^5.7.2"
+    "@chevrotain/types": "13.5.0",
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@rollup/plugin-json": "^6.2.0",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@types/node": "^26.6.12",
+    "rollup": "^5.0.4",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

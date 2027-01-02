@@ -12,7 +12,7 @@ import {
 } from "./legacyDatabase";
 import {ConnectorAttributeStats, ConnectorEntityStats} from "../interfaces/connector";
 
-export const LegacyTableSampleValues = z.record(LegacyColumnValue)
+export const LegacyTableSampleValues = z.record(z.string(), LegacyColumnValue)
 export type LegacyTableSampleValues = z.infer<typeof LegacyTableSampleValues>
 
 // keep sync with frontend/src/Models/Project/TableStats.elm

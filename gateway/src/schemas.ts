@@ -8,8 +8,9 @@ export const sTableName = Type.String()
 export const sTableId = Type.String()
 export const sColumnName = Type.String()
 export const sColumnType = Type.String()
-// TODO: the `Type.Date()` in sColumnValue prevent to upgrade "@sinclair/typebox"
-export const sColumnValue = Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Date(), Type.Null(), Type.Unknown()])
+// fastify can't serialize `Type.Date()` of "@sinclair/typebox" since 0.30, so declare the date like before
+const sDate = Type.Unsafe<Date>({type: 'object', instanceOf: 'Date'})
+export const sColumnValue = Type.Union([Type.String(), Type.Number(), Type.Boolean(), sDate, Type.Null(), Type.Unknown()])
 export const sRelationName = Type.String()
 export const sTypeName = Type.String()
 export const sComment = Type.String()
@@ -124,7 +125,6 @@ export const sDatabaseQueryResultsColumn = Type.Object({
 export const sDatabaseQueryResults = Type.Object({
     query: Type.String(),
     columns: Type.Array(sDatabaseQueryResultsColumn),
-    // @ts-expect-error: Type instantiation is excessively deep and possibly infinite.
     rows: Type.Array(sJsValue)
 })
 
@@ -194,7 +194,7 @@ export const DsQueryParams = Type.Object({query: Type.String(), user: Type.Optio
 export type DsQueryParams = Static<typeof DsQueryParams>
 export const DbQueryParams = Type.Composite([DsQueryParams, Type.Object({url: sDatabaseUrl})])
 export type DbQueryParams = Static<typeof DbQueryParams>
-export const QueryResponse = Type.Strict(sDatabaseQueryResults)
+export const QueryResponse = sDatabaseQueryResults
 export type QueryResponse = Static<typeof QueryResponse>
 
 export const DsTableStatsParams = Type.Object({
@@ -205,7 +205,7 @@ export const DsTableStatsParams = Type.Object({
 export type DsTableStatsParams = Static<typeof DsTableStatsParams>
 export const DbTableStatsParams = Type.Composite([DsTableStatsParams, Type.Object({url: sDatabaseUrl})])
 export type DbTableStatsParams = Static<typeof DbTableStatsParams>
-export const TableStatsResponse = Type.Strict(sTableStats)
+export const TableStatsResponse = sTableStats
 export type TableStatsResponse = Static<typeof TableStatsResponse>
 
 export const DsColumnStatsParams = Type.Object({
@@ -218,7 +218,7 @@ export const DsColumnStatsParams = Type.Object({
 export type DsColumnStatsParams = Static<typeof DsColumnStatsParams>
 export const DbColumnStatsParams = Type.Composite([DsColumnStatsParams, Type.Object({url: sDatabaseUrl})])
 export type DbColumnStatsParams = Static<typeof DbColumnStatsParams>
-export const ColumnStatsResponse = Type.Strict(sColumnStats)
+export const ColumnStatsResponse = sColumnStats
 export type ColumnStatsResponse = Static<typeof ColumnStatsResponse>
 
 function Nullish<T extends TSchema>(s: T): TOptional<TUnion<[T, TNull]>> {

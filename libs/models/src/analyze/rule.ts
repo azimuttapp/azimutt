@@ -34,7 +34,7 @@ export const RuleViolation = z.object({
     entity: EntityRef.optional(),
     attribute: AttributePath.optional(),
     // extra allow to keep structured information about the violation
-    extra: z.record(z.any()).optional(),
+    extra: z.record(z.string(), z.any()).optional(),
 }).strict()
 export type RuleViolation = z.infer<typeof RuleViolation>
 
@@ -42,7 +42,7 @@ export const AnalyzeReportViolation = z.object({
     message: z.string(),
     entity: EntityRef.optional(),
     attribute: AttributePath.optional(),
-    extra: z.record(z.any()).optional(),
+    extra: z.record(z.string(), z.any()).optional(),
 }).strict().describe("AnalyzeReportViolation")
 export type AnalyzeReportViolation = z.infer<typeof AnalyzeReportViolation>
 
@@ -95,7 +95,7 @@ export const AnalyzeStats = z.object({
     nb_types: z.number(),
     nb_rules: z.number(),
     nb_violations: z.number(),
-    violations: z.record(RuleLevel, z.number()),
+    violations: z.partialRecord(RuleLevel, z.number()),
 })
 export type AnalyzeStats = z.infer<typeof AnalyzeStats>
 

@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {Database, parseJsonDatabase, ParserResult, TokenPosition} from "@azimutt/models";
 import {generateAml, parseAml} from "./index";
 import {genEntity} from "./amlGenerator";
@@ -385,7 +385,7 @@ type user_role (admin, guest)
                 // parse the input at all length to make sure no partial input can break the parser
                 expect(() => parseAmlTest(input.slice(0, i))).not.toThrow()
             }
-        })
+        }, 30_000) // parse the input hundreds of times, can be slow in the CI
     })
 
     // make sure AML v1 is still correctly parsed

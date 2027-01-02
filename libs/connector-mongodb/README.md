@@ -1,6 +1,6 @@
 # MongoDB connector
 
-This library allows to connect to [MongoDB](https://www.mongodb.com), extract its schema and more...
+This library allows to connect to [MongoDB](https://www.mongodb.com) 4.4 or later, extract its schema and more...
 
 It browses all databases and collections, fetch a sample of documents and then infer a schema from them.
 

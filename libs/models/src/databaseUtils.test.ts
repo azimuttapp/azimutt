@@ -429,7 +429,7 @@ describe('databaseUtils', () => {
             }],
             types: [{name: 'user_role', values: ['admin', 'guest']}],
             doc: 'CMS database',
-            stats: {name: 'cms', kind: DatabaseKind.Enum.postgres, version: '1.2.3'},
+            stats: {name: 'cms', kind: DatabaseKind.enum.postgres, version: '1.2.3'},
             extra: {comment: 'great!', statements: [{id: 1, kind: 'INSERT'}, {id: 2, kind: 'SELECT'}]}
         })
         expect(prettyJson).toEqual(`{
