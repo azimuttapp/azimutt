@@ -2,9 +2,9 @@
 
 ## Installation
 
-- install `pnpm` & [elm-spa](https://www.elm-spa.dev)
-- run `pnpm install` to download npm dependencies
-- run `elm-spa build` to generate needed files (`.elm-spa/defaults` & `.elm-spa/generated`)
+- install `pnpm`
+- run `pnpm install` to download npm dependencies, including Elm and its tools
+- run `pnpm run setup` to generate needed files (`.elm-spa/defaults` & `.elm-spa/generated`)
 
 ## Dev commands
 

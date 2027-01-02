@@ -125,7 +125,7 @@ Azimutt is built with [Elixir](https://elixir-lang.org)/[Phoenix](https://www.ph
 
 For local development you will need to set up the environment:
 
-- install [Node.js](https://nodejs.org) 26 (22.22 at least), `pnpm` 12 & [elm-spa](https://www.elm-spa.dev)
+- install [Node.js](https://nodejs.org) 26 (22.22 at least), `pnpm` 12
 - install [Phoenix](https://hexdocs.pm/phoenix/installation.html) and [Elixir](https://elixir-lang.org/install.html) if needed (use [asdf](https://asdf-vm.com))
 - install [PostgreSQL](https://www.postgresql.org/download), create a user `postgres` with password `postgres` and a database `azimutt_dev` (see `DATABASE_URL` in `.env` later)
 - install [pre-commit](https://pre-commit.com) and run `pre-commit install` before committing

@@ -15,7 +15,7 @@
 
 Azimutt CLI ease your work with databases 😎
 
-It works with: **PostgreSQL**, **MySQL**, **MariaDB**, **SQL Server**, **Oracle**, **MongoDB**, **Couchbase**, **Snowflake**, **BigQuery** (can be extended on demand).
+It works with: **PostgreSQL**, **MySQL**, **MariaDB**, **SQL Server**, **Oracle**, **MongoDB** (4.4 or later), **Couchbase**, **Snowflake**, **BigQuery** (can be extended on demand).
 
 It's a toolbox to interact with those databases but also [AML](../libs/aml), here are the main features:
 
