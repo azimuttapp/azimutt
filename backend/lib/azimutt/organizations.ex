@@ -326,12 +326,32 @@ defmodule Azimutt.Organizations do
     |> Enum.reject(fn invitation -> Azimutt.config(:disable_registration) && invitation_expired?(invitation, now) end)
   end
 
-  @doc "When the registration is disabled, an invitation allows to create an account, so the limits of the plan have to be checked."
-  def can_invite?(%Organization{} = organization, %OrganizationPlan{} = plan, now) do
-    seats = allowed_seats(organization, plan)
+  @doc """
+  When the registration is disabled, an invitation allows to create an account, so the limits of the plan have to be checked.
 
-    !Azimutt.config(:disable_registration) ||
-      (!organization.is_personal && (seats == nil || length(organization.members) + length(pending_invitations(organization, now)) < seats))
+  The organization is locked and reloaded: parallel requests can't exceed the limits, and its seats are up to date.
+  """
+  def create_limited_invitation(attrs, url_fun, %Organization{} = organization, %OrganizationPlan{} = plan, %User{} = current_user, now) do
+    if Azimutt.config(:disable_registration) do
+      Repo.transaction(fn ->
+        Organization |> where([o], o.id == ^organization.id) |> lock("FOR NO KEY UPDATE") |> Repo.one()
+
+        with {:ok, fresh} <- get_organization(organization.id, current_user),
+             true <- seat_left?(fresh, plan, now) || {:error, :no_seat_left},
+             {:ok, invitation} <- create_organization_invitation(attrs, url_fun, organization.id, current_user, now) do
+          invitation
+        else
+          {:error, err} -> Repo.rollback(err)
+        end
+      end)
+    else
+      create_organization_invitation(attrs, url_fun, organization.id, current_user, now)
+    end
+  end
+
+  defp seat_left?(%Organization{} = organization, %OrganizationPlan{} = plan, now) do
+    seats = allowed_seats(organization, plan)
+    !organization.is_personal && (seats == nil || length(organization.members) + length(pending_invitations(organization, now)) < seats)
   end
 
   @doc "Invitations work until the end of their last day, but until the exact time when they are needed to register."

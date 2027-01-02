@@ -32,29 +32,27 @@ defmodule AzimuttWeb.OrganizationMemberController do
     feature = Azimutt.features().user_rights
 
     for_owners(conn, organization, current_user, fn ->
-      cond do
-        !Organizations.can_invite?(organization, plan, now) ->
-          conn
-          |> put_flash(:error, "You can't invite more people in #{organization.name} with the #{plan.name} plan.")
-          |> redirect(to: Routes.organization_member_path(conn, :index, organization))
+      if feature[plan.id] || !invitation_params["role"] do
+        build_url = fn invitation_id -> Routes.invitation_url(conn, :show, invitation_id) end
 
-        feature[plan.id] || !invitation_params["role"] ->
-          build_url = fn invitation_id -> Routes.invitation_url(conn, :show, invitation_id) end
+        case Organizations.create_limited_invitation(invitation_params, build_url, organization, plan, current_user, now) do
+          {:ok, invitation} ->
+            conn
+            |> put_flash(:info, "Invited #{invitation.sent_to} to #{organization.name} 🚀")
+            |> redirect(to: Routes.organization_member_path(conn, :index, invitation.organization_id))
 
-          case Organizations.create_organization_invitation(invitation_params, build_url, organization.id, current_user, now) do
-            {:ok, invitation} ->
-              conn
-              |> put_flash(:info, "Invited #{invitation.sent_to} to #{organization.name} 🚀")
-              |> redirect(to: Routes.organization_member_path(conn, :index, invitation.organization_id))
+          {:error, :no_seat_left} ->
+            conn
+            |> put_flash(:error, "You can't invite more people in #{organization.name} with the #{plan.name} plan.")
+            |> redirect(to: Routes.organization_member_path(conn, :index, organization))
 
-            {:error, %Ecto.Changeset{} = changeset} ->
-              render_index(conn, organization, plan, changeset)
-          end
-
-        true ->
-          conn
-          |> put_flash(:warn, "#{feature.name} not supported in #{plan.name} plan.")
-          |> redirect(to: Routes.organization_member_path(conn, :index, organization))
+          {:error, %Ecto.Changeset{} = changeset} ->
+            render_index(conn, organization, plan, changeset)
+        end
+      else
+        conn
+        |> put_flash(:warn, "#{feature.name} not supported in #{plan.name} plan.")
+        |> redirect(to: Routes.organization_member_path(conn, :index, organization))
       end
     end)
   end

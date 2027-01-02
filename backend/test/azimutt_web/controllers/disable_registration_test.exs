@@ -187,6 +187,14 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert invite.(team, "5@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
       assert length(invited.()) == 4
 
+      # the seats are read again from the database
+      {:ok, team} = Organizations.get_organization(team.id, admin)
+      {:ok, plan} = Organizations.get_organization_plan(team, admin)
+      stale = %{team | members: [], invitations: [], plan_status: "manual", plan_seats: 100}
+      assert {:error, :no_seat_left} = Organizations.create_limited_invitation(%{sent_to: "6@acme.test"}, & &1, stale, plan, admin, DateTime.utc_now())
+      # other errors are still shown
+      assert invite.(organization_fixture(admin), "") |> html_response(200) =~ "can&#39;t be blank"
+
       # not checked by default
       set_config(disable_registration: false)
       for org <- [organization, personal, team], do: assert(invite.(org, "c@acme.test") |> Phoenix.Controller.get_flash(:info) =~ "Invited")
