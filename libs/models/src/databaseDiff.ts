@@ -46,7 +46,7 @@ export type ValueDiff<T> = {before: T, after: T}
 export const OptValueDiff = <T>(schema: z.ZodType<T>) => z.object({before: schema.optional(), after: schema.optional()}).strict()
 export type OptValueDiff<T> = {before?: T | undefined, after?: T | undefined}
 
-export const ExtraDiff = z.record(z.object({before: z.any(), after: z.any()})).describe('ExtraDiff')
+export const ExtraDiff = z.record(z.string(), z.object({before: z.any().optional(), after: z.any().optional()})).describe('ExtraDiff')
 export type ExtraDiff = z.infer<typeof ExtraDiff>
 export const AttributeDiff = z.object({
     name: AttributeName,

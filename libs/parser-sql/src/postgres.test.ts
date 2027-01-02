@@ -1,4 +1,4 @@
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {tokenPosition} from "@azimutt/models";
 import {parse} from "./chevrotain/parser";
 import {SqlScriptAst} from "./chevrotain/ast";

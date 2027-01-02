@@ -24,7 +24,7 @@ It's a toolbox to interact with those databases but also [AML](../libs/aml), her
 - [gateway](#gateway): launch a Node.js server allowing [Azimutt](https://azimutt.app) to connect to your databases
 - [convert](#convert): convert database schema dialects from one to another ([AML](../libs/aml), SQL, Mermaid, Markdown...)
 
-To use it, you need [npm](https://github.com/npm/cli), you can install it (`npm install -g azimutt`) or launch it directly (`npx azimutt@latest <command> <args>`).
+To use it, you need [Node.js](https://nodejs.org) 22.12 or later and [npm](https://github.com/npm/cli), you can install it (`npm install -g azimutt`) or launch it directly (`npx azimutt@latest <command> <args>`).
 
 
 ## CLI Commands

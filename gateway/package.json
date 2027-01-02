@@ -13,7 +13,7 @@
     "entity-relationship diagram"
   ],
   "engines": {
-    "node": ">=18.19.0 <27"
+    "node": ">=22.12.0 <27"
   },
   "main": "./out/index.js",
   "types": "./out/index.d.ts",
@@ -42,10 +42,10 @@
     "@azimutt/models": "^0.1.20",
     "@azimutt/utils": "^0.1.8",
     "@fastify/cors": "11.4.3",
-    "@sinclair/typebox": "0.29.6",
+    "@sinclair/typebox": "0.34.52",
     "ajv": "8.20.0",
-    "dotenv": "16.6.1",
-    "fastify": "5.12.9"
+    "dotenv": "18.0.10",
+    "fastify": "5.12.10"
   },
   "overrides": {
     "cmake-js": "9.0.0",
@@ -56,21 +56,21 @@
     "uuid": "11.1.1"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.2.0",
-    "@eslint/js": "^9.16.0",
-    "@types/node": "^22.10.1",
-    "@typescript-eslint/eslint-plugin": "^8.16.0",
-    "@typescript-eslint/parser": "^8.16.0",
-    "esbuild": "^0.25.12",
-    "eslint": "^9.16.0",
-    "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-prettier": "^5.2.1",
-    "globals": "^15.12.0",
-    "pino-pretty": "^11.3.0",
-    "prettier": "^3.4.1",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
-    "vitest": "^4.1.12"
+    "@eslint/eslintrc": "^3.3.7",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "globals": "^17.15.0",
+    "pino-pretty": "^13.2.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

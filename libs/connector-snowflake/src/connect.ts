@@ -34,7 +34,7 @@ export async function connect<T>(application: string, url: DatabaseUrlParsed, ex
                     // @ts-ignore
                     rowMode: 'array',
                     complete: (err: SnowflakeError | undefined, stmt: RowStatement, rows: any[] | undefined) => err ? reject(queryError(name, sql, err)) : resolve({
-                        fields: stmt.getColumns().map(c => ({ index: c.getIndex(), name: c.getName(), type: c.getType() })),
+                        fields: (stmt.getColumns() || []).map(c => ({ index: c.getIndex(), name: c.getName(), type: c.getType() })),
                         rows: rows || []
                     })
                 }))

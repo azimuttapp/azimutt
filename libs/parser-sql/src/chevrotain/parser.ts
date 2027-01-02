@@ -70,6 +70,9 @@ const charTokens: TokenType[] = [Star, Dot, Comma, Semicolon, Equal, NotEqual, G
 const allTokens: TokenType[] = [WhiteSpace, ...charTokens, ...keywordTokens, ...valueTokens, Identifier]
 
 class SqlParser extends EmbeddedActionsParser {
+    // chevrotain infers the union of all the alternatives, keep them untyped as the type of each rule is declared
+    protected override OR(alternatives: any): any { return super.OR(alternatives) }
+
     // common
     integerRule: () => IntegerAst
     stringRule: () => StringAst

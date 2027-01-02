@@ -18,15 +18,13 @@ import {
 } from "../database";
 import {attributePathToId, attributeValueToString, entityToId} from "../databaseUtils";
 import {ValueSchema} from "../inferSchema";
-import {DateTime} from "../common";
+import {DateTime, JsValue} from "../common";
 
 export const legacyColumnPathSeparator = ":"
 export const legacyColumnTypeUnknown: LegacyColumnType = 'unknown'
 
-const LegacyJsValueLiteral = z.union([z.string(), z.number(), z.boolean(), z.date(), z.null()])
-type LegacyJsValueLiteral = z.infer<typeof LegacyJsValueLiteral>
-export const LegacyJsValue: z.ZodType<LegacyJsValue> = z.lazy(() => z.union([LegacyJsValueLiteral, z.array(LegacyJsValue), z.record(LegacyJsValue)]))
-export type LegacyJsValue = LegacyJsValueLiteral | { [key: string]: LegacyJsValue } | LegacyJsValue[] // lazy so can't infer type :/
+export const LegacyJsValue = JsValue
+export type LegacyJsValue = JsValue
 
 export type LegacySchemaName = string
 export const LegacySchemaName = z.string()

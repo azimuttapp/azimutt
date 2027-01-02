@@ -27,7 +27,7 @@ export const AttributeExtra = z.object({
 export type AttributeExtra = z.infer<typeof AttributeExtra>
 
 export const IndexExtra = z.object({
-    attrTypes: z.record(z.enum(['column', 'expression'])) // when index attributes has specific type, like 'expression'
+    attrTypes: z.record(z.string(), z.enum(['column', 'expression'])) // when index attributes has specific type, like 'expression'
 }).partial().optional()
 export type IndexExtra = z.infer<typeof IndexExtra>
 
@@ -38,6 +38,6 @@ export const RelationExtra = z.object({
 export type RelationExtra = z.infer<typeof RelationExtra>
 
 export const TypeExtra = z.object({
-    notes: z.record(z.string()) // to keep notes for each type value
+    notes: z.record(z.string(), z.string()) // to keep notes for each type value
 }).partial().optional()
 export type TypeExtra = z.infer<typeof TypeExtra>

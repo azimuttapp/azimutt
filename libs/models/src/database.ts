@@ -1,5 +1,4 @@
 import {z} from "zod";
-import zodToJsonSchema from "zod-to-json-schema";
 import {DateTime, Millis} from "./common";
 
 // read this file from bottom to the top, to have a top-down read ^^
@@ -48,7 +47,7 @@ export type TypeId = z.infer<typeof TypeId>
 export const RelationId = z.string() // serialized RelationRef link, ex: 'posts(author)->users(id)'
 export type RelationId = z.infer<typeof RelationId>
 
-export const Extra = z.record(z.any())
+export const Extra = z.record(z.string(), z.any())
 export type Extra = z.infer<typeof Extra>
 
 export const Namespace = z.object({
@@ -134,7 +133,7 @@ export const AttributeStats = z.object({
     bytesAvg: z.number().optional(), // average bytes for a value
     cardinality: z.number().optional(), // number of different values
     commonValues: z.object({
-        value: AttributeValue,
+        value: AttributeValue.optional(),
         freq: z.number()
     }).strict().array().optional(),
     distinctValues: AttributeValue.array().optional(),
@@ -259,7 +258,7 @@ export const Relation = z.object({
     origin: z.enum(['fk', 'infer-name', 'infer-similar', 'infer-query', 'user']).optional(), // 'fk' when not specified
     src: RelationLink,
     ref: RelationLink,
-    polymorphic: z.object({attribute: AttributePath, value: AttributeValue}).optional(),
+    polymorphic: z.object({attribute: AttributePath, value: AttributeValue.optional()}).optional(),
     doc: z.string().optional(),
     extra: RelationExtra.optional(),
 }).strict()
@@ -324,15 +323,34 @@ export const Database = z.object({
 export type Database = z.infer<typeof Database>
 
 // keep it sync with backend/priv/static/aml_schema.json (see test)
-export const DatabaseSchema = zodToJsonSchema(Database, {
-    name: 'Database',
-    definitions: {
-        DatabaseName, CatalogName, SchemaName, Namespace,
-        Entity, EntityRef, EntityName, EntityKind,
-        Attribute, AttributeRef, AttributeName, AttributePath, AttributeType, AttributeValue,
-        PrimaryKey, Index, Check, ConstraintName,
-        Relation, RelationLink, RelationCardinality,
-        Type, TypeName,
-        Extra, DatabaseExtra, EntityExtra, AttributeExtra, IndexExtra, RelationExtra, TypeExtra
-    }
+export const DatabaseSchema = buildJsonSchema({
+    DatabaseName, CatalogName, SchemaName, Namespace,
+    Entity, EntityRef, EntityName, EntityKind,
+    Attribute, AttributeRef, AttributeName, AttributePath, AttributeType, AttributeValue,
+    PrimaryKey, Index, Check, ConstraintName,
+    Relation, RelationLink, RelationCardinality,
+    Type, TypeName,
+    Extra, DatabaseExtra, EntityExtra, AttributeExtra, IndexExtra, RelationExtra, TypeExtra,
+    Database
 })
+
+function buildJsonSchema(definitions: Record<string, z.ZodType>) {
+    const registry = z.registry<{id: string}>()
+    Object.entries(definitions).forEach(([id, schema]) => registry.add(schema, {id}))
+    const {schemas} = z.toJSONSchema(registry, {
+        target: 'draft-7',
+        unrepresentable: 'any',
+        io: 'output',
+        uri: id => `#/definitions/${id}`,
+        override: ({zodSchema, jsonSchema}) => {
+            if (zodSchema._zod.def.type === 'date') Object.assign(jsonSchema, {type: 'string', format: 'date-time'})
+            // used to extend `Extra`, so other properties are allowed
+            if (zodSchema._zod.def.type === 'intersection') jsonSchema.allOf?.forEach(s => typeof s === 'object' && s.additionalProperties === false && delete s.additionalProperties)
+        }
+    })
+    return {
+        $ref: '#/definitions/Database',
+        definitions: Object.fromEntries(Object.entries(schemas).map(([id, {$schema, $id, ...schema}]) => [id, schema])),
+        $schema: 'http://json-schema.org/draft-07/schema#'
+    }
+}

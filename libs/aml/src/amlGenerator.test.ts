@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {Database, parseJsonDatabase, ParserResult, TokenPosition} from "@azimutt/models";
 import {generateAml, parseAml} from "./index";
 import {genEntity} from "./amlGenerator";

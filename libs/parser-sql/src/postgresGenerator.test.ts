@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {Database, databaseDiff, parseJsonDatabase} from "@azimutt/models";
 import {generatePostgres, generatePostgresDiff} from "./postgresGenerator";
 

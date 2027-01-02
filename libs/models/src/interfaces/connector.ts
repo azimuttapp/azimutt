@@ -116,12 +116,12 @@ export type QueryAnalyze = z.infer<typeof QueryAnalyze>
 
 export const ConnectorEntityStats = EntityRef.extend({
     rows: z.number(),
-    sampleValues: z.record(AttributeValue)
+    sampleValues: z.record(z.string(), AttributeValue)
 }).strict().describe('ConnectorEntityStats')
 export type ConnectorEntityStats = z.infer<typeof ConnectorEntityStats>
 
 export const ConnectorAttributeStatsValue = z.object({
-    value: AttributeValue,
+    value: AttributeValue.optional(),
     count: z.number()
 }).strict()
 export type ConnectorAttributeStatsValue = z.infer<typeof ConnectorAttributeStatsValue>
@@ -195,7 +195,7 @@ export function queryError(name: string | undefined, sql: string, err: AnyError)
     const formattedSql = stripIndent(sql)
     if (typeof err === 'object' && err !== null) {
         return new Error(
-            err.constructor.name +
+            errorName(err) +
             ('code' in err && err.code ? ` ${err.code}` : '') +
             (name ? ` on query ${name}` : '') +
             ('message' in err && err.message ? `: ${err.message}` : '') +
@@ -268,3 +268,6 @@ function uniqueName(name: string, currentNames: { [key: string]: true }, cpt: nu
         return newName
     }
 }
+
+// some drivers are minified (ex: mariadb), so the class name is not readable
+const errorName = (err: Error): string => err.constructor.name.length > 2 ? err.constructor.name : err.name

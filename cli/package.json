@@ -1,7 +1,7 @@
 {
   "name": "azimutt",
   "description": "Export database schema from relational or document databases. Import it to https://azimutt.app",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "homepage": "https://azimutt.app",
   "keywords": [
@@ -28,30 +28,30 @@
     "dry-publish": "pnpm run build && pnpm test && pnpm pack"
   },
   "engines": {
-    "node": ">=18.19.0"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "@azimutt/gateway": "workspace:^",
     "@azimutt/models": "workspace:^",
     "@azimutt/utils": "workspace:^",
-    "chalk": "5.3.0",
+    "chalk": "6.0.1",
     "clear": "0.1.0",
-    "commander": "12.1.0",
+    "commander": "15.1.0",
     "figlet": "1.13.0",
-    "open": "10.1.0",
-    "zod": "3.23.8"
+    "open": "11.0.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@jest/globals": "^29.7.0",
+    "@jest/globals": "^30.5.2",
     "@types/clear": "^0.1.4",
     "@types/figlet": "^1.7.0",
-    "@types/jest": "^29.5.14",
-    "@types/node": "^22.10.1",
-    "jest": "^29.7.0",
-    "nodemon": "^3.1.7",
-    "ts-jest": "^29.2.5",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
-    "typescript": "5.5.4"
+    "typescript": "6.0.3"
   },
   "repository": {
     "type": "git",

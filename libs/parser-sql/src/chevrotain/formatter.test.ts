@@ -1,4 +1,4 @@
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {tokenPosition} from "@azimutt/models";
 import {format} from "./formatter";
 
