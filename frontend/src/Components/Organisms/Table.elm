@@ -315,8 +315,8 @@ viewHiddenColumns model =
             , Keyed.node "div"
                 [ class "max-h-96 overflow-y-auto pointerdown-stop"
 
-                -- stop wheel propagation so it's not caught by the erd and moves the layout
-                , Html.Events.custom "wheel" (Decode.succeed { message = model.actions.noop "hidden-columns-wheel", stopPropagation = True, preventDefault = False })
+                -- stop wheel propagation so it's not caught by the erd and moves the layout, except for a pinch: the erd zooms instead of the page
+                , Html.Events.custom "wheel" (Events.wheelDecoder model.platform |> Decode.map (\e -> { message = model.actions.noop "hidden-columns-wheel", stopPropagation = not e.pinch, preventDefault = False }))
 
                 -- stop pointerdown propagation on container so the scroll bar don't move the table
                 , Html.Events.custom "pointerdown" (Events.pointerDecoder model.platform |> Decode.map (\e -> { message = model.actions.noop "hidden-columns-pointerdown", stopPropagation = e.target.className |> String.contains "pointerdown-stop", preventDefault = False }))

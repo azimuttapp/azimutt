@@ -2,7 +2,11 @@ module PagesComponents.Organization_.Project_.Updates.CanvasTest exposing (..)
 
 import Expect
 import Fuzz
+import Json.Decode as Decode
+import Json.Encode as Encode
+import Libs.Html.Events exposing (wheelDecoder)
 import Libs.Models.Delta as Delta exposing (Delta)
+import Libs.Models.Platform exposing (Platform(..))
 import Libs.Models.Position as Position exposing (Position)
 import Libs.Models.Size exposing (Size)
 import Models.Area as Area
@@ -10,7 +14,7 @@ import Models.ErdProps exposing (ErdProps)
 import Models.Position as Position
 import Models.Project.CanvasProps exposing (CanvasProps)
 import Models.Size as Size
-import PagesComponents.Organization_.Project_.Updates.Canvas exposing (computeFit, performZoom)
+import PagesComponents.Organization_.Project_.Updates.Canvas exposing (computeFit, handleWheel, performZoom)
 import Services.Lenses exposing (mapPosition)
 import Test exposing (Test, describe, fuzz, test)
 import TestHelpers.Fuzzers exposing (positionViewport)
@@ -28,6 +32,16 @@ suite =
 
             --, fuzz (tuple3 ( float, positionViewport, canvasProps )) "round trip" (\( delta, pos, props ) -> props |> performZoom erdElem delta pos |> performZoom erdElem -delta pos |> Expect.equal (props |> mapPosition Position.roundCanvas))
             ]
+        , describe "handleWheel"
+            [ test "scroll moves the diagram" (\_ -> wheel Mac { meta = False, ctrl = False } 100 |> Expect.equal (Ok (CanvasProps (canvasPos 0 -100) 1)))
+            , test "Mac: Cmd + wheel speed" (\_ -> wheel Mac { meta = True, ctrl = False } -100 |> expectZoom 1.1)
+            , test "PC: Ctrl + wheel speed" (\_ -> wheel PC { meta = False, ctrl = True } -100 |> expectZoom 1.1)
+            , test "PC: small deltas keep the same speed" (\_ -> wheel PC { meta = False, ctrl = True } -5 |> expectZoom 1.005)
+            , test "Mac: pinch out zooms in, as much as the fingers" (\_ -> wheel Mac { meta = False, ctrl = True } -5 |> expectZoom 1.05)
+            , test "Mac: pinch in zooms out, as much as the fingers" (\_ -> wheel Mac { meta = False, ctrl = True } 5 |> expectZoom 0.95)
+            , test "Mac: Ctrl + mouse wheel looks like a pinch, zoom in is limited" (\_ -> wheel Mac { meta = False, ctrl = True } -100 |> expectZoom 1.25)
+            , test "Mac: Ctrl + mouse wheel looks like a pinch, zoom out is limited" (\_ -> wheel Mac { meta = False, ctrl = True } 100 |> expectZoom 0.75)
+            ]
         , describe "computeFit"
             [ test "no change" (\_ -> computeFit (inArea Position.zero (Size 50 50)) 0 (inArea Position.zero (Size 50 50)) 1 |> Expect.equal ( 1, Delta.zero ))
             , test "no change with padding" (\_ -> computeFit (inArea Position.zero (Size 70 70)) 10 (inArea (Position 10 10) (Size 50 50)) 1 |> Expect.equal ( 1, Delta.zero ))
@@ -38,6 +52,29 @@ suite =
             -- , test "complex" (\_ -> computeFit (Area 315 25 863 412) 10 (Area 23 42 465 386) 1.5 |> Expect.equal ( 1.6293604651162794, Position 8.246208742194483 -35.8626226583408 ))
             ]
         ]
+
+
+wheel : Platform -> { meta : Bool, ctrl : Bool } -> Float -> Result Decode.Error CanvasProps
+wheel platform keys deltaY =
+    Encode.object
+        [ ( "clientX", Encode.float 0 )
+        , ( "clientY", Encode.float 0 )
+        , ( "pageX", Encode.float 0 )
+        , ( "pageY", Encode.float 0 )
+        , ( "deltaX", Encode.float 0 )
+        , ( "deltaY", Encode.float deltaY )
+        , ( "metaKey", Encode.bool keys.meta )
+        , ( "ctrlKey", Encode.bool keys.ctrl )
+        , ( "altKey", Encode.bool False )
+        , ( "shiftKey", Encode.bool False )
+        ]
+        |> Decode.decodeValue (wheelDecoder platform)
+        |> Result.map (\event -> CanvasProps (canvasPos 0 0) 1 |> handleWheel event erdElem |> Tuple.first)
+
+
+expectZoom : Float -> Result Decode.Error CanvasProps -> Expect.Expectation
+expectZoom expected result =
+    result |> Result.map .zoom |> Result.withDefault 0 |> Expect.within (Expect.Absolute 0.0001) expected
 
 
 erdElem : ErdProps

@@ -89,6 +89,7 @@ type alias WheelEvent =
     , alt : Bool
     , shift : Bool
     , meta : Bool
+    , pinch : Bool
     }
 
 
@@ -124,13 +125,23 @@ decodeDomNode =
 
 wheelDecoder : Platform -> Decode.Decoder WheelEvent
 wheelDecoder platform =
-    Decode.map7 WheelEvent
+    Decode.map8 WheelEvent
         Position.decodeViewport
         Position.decodeDocument
         Delta.decodeEvent
-        (Decode.field (B.cond (platform == Platform.Mac) "metaKey" "ctrlKey") Decode.bool)
+        (Decode.map2 (||) (Decode.field "ctrlKey" Decode.bool) (Decode.field "metaKey" Decode.bool |> Decode.map (\meta -> meta && platform == Platform.Mac)))
         (Decode.field "altKey" Decode.bool)
         (Decode.field "shiftKey" Decode.bool)
+        (Decode.field "metaKey" Decode.bool)
+        (pinchDecoder platform)
+
+
+pinchDecoder : Platform -> Decode.Decoder Bool
+pinchDecoder platform =
+    -- browsers send a trackpad pinch as a wheel event with `ctrlKey`, even if the key is not pressed
+    -- on PC it can't be distinguished from Ctrl + wheel, on Mac the zoom key is Cmd so Ctrl means a pinch
+    Decode.map2 (\ctrl meta -> platform == Platform.Mac && ctrl && not meta)
+        (Decode.field "ctrlKey" Decode.bool)
         (Decode.field "metaKey" Decode.bool)
 
 
