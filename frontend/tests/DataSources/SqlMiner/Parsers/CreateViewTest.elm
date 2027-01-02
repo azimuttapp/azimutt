@@ -31,6 +31,19 @@ suite =
                 , materialized = False
                 , extra = Just "WITH NO DATA"
                 }
+            , testStatement ( parseView, "if not exists" )
+                "CREATE VIEW IF NOT EXISTS admins AS SELECT id FROM users;"
+                { schema = Nothing
+                , table = "admins"
+                , select =
+                    { columns = [ BasicColumn { table = Nothing, column = "id", alias = Nothing } ]
+                    , tables = [ BasicTable { schema = Nothing, table = "users", alias = Nothing } ]
+                    , whereClause = Nothing
+                    }
+                , replace = False
+                , materialized = False
+                , extra = Nothing
+                }
             , testStatement ( parseView, "with data" )
                 """CREATE MATERIALIZED VIEW public.autocomplete AS
                     WITH more_data AS (SELECT * FROM ref)

@@ -18,7 +18,7 @@ type alias ParsedView =
 
 parseView : SqlStatement -> Result (List ParseError) ParsedView
 parseView statement =
-    case statement |> buildSqlLine |> Regex.matches "^CREATE( OR REPLACE)?( MATERIALIZED)? VIEW\\s+(?:(?<schema>[^ .]+)\\.)?(?<table>[^ ]+)(?:\\s+WITH .*)?\\s+AS(?:\\s+WITH .*)?\\s+(?<select>SELECT .+?)(?:\\s+(?<extra>WITH (?:NO )?DATA))?;$" of
+    case statement |> buildSqlLine |> Regex.matches "^CREATE( OR REPLACE)?( MATERIALIZED)? VIEW(?:\\s+IF NOT EXISTS)?\\s+(?:(?<schema>[^ .]+)\\.)?(?<table>[^ ]+)(?:\\s+WITH .*)?\\s+AS(?:\\s+WITH .*)?\\s+(?<select>SELECT .+?)(?:\\s+(?<extra>WITH (?:NO )?DATA))?;$" of
         replace :: materialized :: schema :: (Just table) :: (Just select) :: extra :: [] ->
             Ok
                 { schema = schema |> Maybe.map buildSchemaName
