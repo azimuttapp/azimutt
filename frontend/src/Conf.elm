@@ -73,12 +73,14 @@ github =
 
 
 canvas :
-    { zoom : { min : ZoomLevel, max : ZoomLevel, speed : Float }
+    { zoom : { min : ZoomLevel, max : ZoomLevel, speed : Float, pinchSpeed : Float, pinchMaxDelta : Float }
     , zIndex : { tables : Int }
     , grid : Int
     }
 canvas =
-    { zoom = { min = 0.001, max = 5, speed = 0.001 }
+    -- pinchSpeed: Chromium sends `deltaY = -100 * ln(scale)` for a pinch, so 0.01 makes the zoom follow the fingers
+    -- pinchMaxDelta: on Mac, Ctrl + mouse wheel looks like a pinch but with much bigger deltas, limit them to keep it usable
+    { zoom = { min = 0.001, max = 5, speed = 0.001, pinchSpeed = 0.01, pinchMaxDelta = 25 }
     , zIndex = { tables = 10 }
     , grid = 10
     }

@@ -38,7 +38,10 @@ import Time
 
 handleWheel : WheelEvent -> ErdProps -> CanvasProps -> ( CanvasProps, Extra Msg )
 handleWheel event erdElem canvas =
-    if event.ctrl then
+    if event.pinch then
+        canvas |> performZoom erdElem (-(event.delta.dy |> clamp -Conf.canvas.zoom.pinchMaxDelta Conf.canvas.zoom.pinchMaxDelta) * Conf.canvas.zoom.pinchSpeed * canvas.zoom) event.clientPos
+
+    else if event.ctrl then
         canvas |> performZoom erdElem (-event.delta.dy * Conf.canvas.zoom.speed * canvas.zoom) event.clientPos
 
     else
