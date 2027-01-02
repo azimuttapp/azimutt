@@ -34,10 +34,10 @@ export const setupBridge = (azimuttUrl: string): void => {
             withConnector(url, (conn, parsedUrl) => conn.getSchema(application, parsedUrl, {...opts, inferRelations: true, ignoreErrors: true})),
         getQueryHistory: (url: DatabaseUrl): Promise<DatabaseQuery[]> =>
             withConnector(url, (conn, parsedUrl) => conn.getQueryHistory(application, parsedUrl, opts)),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         execute: (url: DatabaseUrl, query: string, parameters: any[]): Promise<QueryResults> =>
             withConnector(url, (conn, parsedUrl) => conn.execute(application, parsedUrl, query, parameters, opts)),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         analyze: (url: DatabaseUrl, query: string, parameters: any[]): Promise<QueryAnalyze> =>
             withConnector(url, (conn, parsedUrl) => conn.analyze(application, parsedUrl, query, parameters, opts)),
         getEntityStats: (url: DatabaseUrl, ref: EntityRef): Promise<ConnectorEntityStats> =>
@@ -48,14 +48,13 @@ export const setupBridge = (azimuttUrl: string): void => {
     handle('ping', () => bridge.ping())
     handle('getSchema', (url: DatabaseUrl) => bridge.getSchema(url))
     handle('getQueryHistory', (url: DatabaseUrl) => bridge.getQueryHistory(url))
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     handle('execute', (url: DatabaseUrl, query: string, parameters: any[]) => bridge.execute(url, query, parameters))
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     handle('analyze', (url: DatabaseUrl, query: string, parameters: any[]) => bridge.analyze(url, query, parameters))
     handle('getEntityStats', (url: DatabaseUrl, ref: EntityRef) => bridge.getEntityStats(url, ref))
     handle('getAttributeStats', (url: DatabaseUrl, ref: AttributeRef) => bridge.getAttributeStats(url, ref))
 }
-/* eslint @typescript-eslint/no-explicit-any: 2 */
 
 const application = 'azimutt-desktop'
 const opts: ConnectorDefaultOpts = {logger}

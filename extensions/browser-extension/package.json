@@ -11,13 +11,13 @@
     "build": "./build.js"
   },
   "dependencies": {
-    "webextension-polyfill": "^0.8.0"
+    "webextension-polyfill": "^0.12.0"
   },
   "devDependencies": {
-    "@types/webextension-polyfill": "^0.8.3",
-    "esbuild": "^0.25.12",
-    "esbuild-plugin-copy": "^1.6.0",
-    "typescript": "^5.7.2"
+    "@types/webextension-polyfill": "^0.12.6",
+    "esbuild": "^0.28.2",
+    "esbuild-plugin-copy": "^2.1.1",
+    "typescript": "^6.0.3"
   },
   "repository": {
     "type": "git",

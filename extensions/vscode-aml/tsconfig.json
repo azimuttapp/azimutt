@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "module": "Node16",
+    "types": ["mocha"],
     "lib": ["ES2020", "WebWorker"],
     "target": "ES2020",
     "rootDir": "src",
