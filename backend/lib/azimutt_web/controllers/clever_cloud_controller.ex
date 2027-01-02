@@ -69,6 +69,9 @@ defmodule AzimuttWeb.CleverCloudController do
         {:error, :deleted} ->
           {:error, :gone}
 
+        {:error, :registration_disabled} ->
+          {:error, :registration_disabled}
+
         {:error, :sso_login_required} ->
           conn
           |> put_layout({AzimuttWeb.LayoutView, "empty.html"})

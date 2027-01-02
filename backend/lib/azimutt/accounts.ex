@@ -67,30 +67,44 @@ defmodule Azimutt.Accounts do
     User.password_creation_changeset(user, attrs, now, hash_password: false)
   end
 
-  def register_password_user(attrs, attribution, now) do
+  @doc """
+  Can anyone create an account? If not (see `DISABLE_REGISTRATION`), only invited people can.
+
+  The first account is always possible, otherwise a new instance can't be used.
+  """
+  def registration_open?, do: !Azimutt.config(:disable_registration) || !Repo.exists?(User)
+
+  @doc "`invitation_id` comes from the invitation link: having it proves the access to the invited email."
+  def register_password_user(attrs, attribution, now, invitation_id \\ nil) do
     %User{}
     |> User.password_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("password")
+    |> register_user("password", fn ->
+      Organizations.get_pending_invitation(invitation_id, now) |> Result.exists(fn i -> i.sent_to == attrs[:email] end)
+    end)
   end
 
   def register_github_user(user_attrs, profile_attrs, attribution, now) do
     %User{}
     |> User.github_creation_changeset(user_attrs |> with_data(attribution), now)
-    |> register_user("github")
+    # without the invitation link, the email has to be verified by GitHub
+    |> register_user("github", fn -> user_attrs[:confirmed_at] != nil && Organizations.has_pending_invitation?(user_attrs[:email], now) end)
     |> Result.tap(fn user -> create_profile(user, profile_attrs) end)
   end
 
   def register_clever_cloud_user(attrs, attribution, now) do
     %User{}
     |> User.clever_cloud_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("clever_cloud")
+    |> register_user("clever_cloud", &never_invited/0)
   end
 
   def register_heroku_user(attrs, attribution, now) do
     %User{}
     |> User.heroku_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("heroku")
+    |> register_user("heroku", &never_invited/0)
   end
+
+  # add-ons SSO don't sign the email, so an invitation can't be trusted
+  defp never_invited, do: false
 
   defp with_data(attrs, attribution) do
     if attribution do
@@ -104,9 +118,11 @@ defmodule Azimutt.Accounts do
     end
   end
 
-  defp register_user(changeset, method) do
+  # every account creation goes through here, `invited?` is called only when the registration is disabled
+  defp register_user(changeset, method, invited?) do
     Ecto.Multi.new()
-    |> Ecto.Multi.insert(:user, changeset)
+    |> Ecto.Multi.run(:registration, fn _repo, _changes -> check_registration(invited?) end)
+    |> Ecto.Multi.insert(:user, fn _changes -> changeset end)
     |> Ecto.Multi.run(:organization, fn _repo, %{user: user} -> Organizations.create_personal_organization(user) end)
     |> Repo.transaction()
     |> case do
@@ -119,6 +135,9 @@ defmodule Azimutt.Accounts do
 
         {:ok, user}
 
+      {:error, :registration, err, _} ->
+        {:error, err}
+
       {:error, :user, changeset, _} ->
         {:error, changeset}
 
@@ -128,6 +147,26 @@ defmodule Azimutt.Accounts do
       {:error, :organization, err, _} ->
         Logger.error("Can't create personal organization with #{method} registration: #{inspect(err)}")
         {:error, {:organization, "Can't create your organization"}}
+    end
+  end
+
+  defp check_registration(invited?) do
+    cond do
+      !Azimutt.config(:disable_registration) -> {:ok, :open}
+      invited?.() -> {:ok, :invited}
+      first_user?() -> {:ok, :first_user}
+      true -> {:error, :registration_disabled}
+    end
+  end
+
+  # the lock is kept until the end of the transaction: with concurrent registrations, only one can be the first
+  @first_user_lock 348
+  defp first_user? do
+    if Repo.exists?(User) do
+      false
+    else
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [@first_user_lock])
+      !Repo.exists?(User)
     end
   end
 

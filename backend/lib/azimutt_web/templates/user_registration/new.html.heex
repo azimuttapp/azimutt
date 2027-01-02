@@ -7,8 +7,8 @@
                 <%= render AzimuttWeb.UserSessionView, "_auth_kind_separator.html" %>
                 <%= if Azimutt.config(:auth_password) do %>
                     <div class="mt-6">
-                        <.form let={f} for={@changeset} action={Routes.user_registration_path(@conn, :create)}>
-                            <%= render AzimuttWeb.UserSessionView, "_input_text.html", f: f, field: :email, type: :email %>
+                        <.form let={f} for={@changeset} action={Routes.user_registration_path(@conn, :create, if(@invitation, do: [invitation: @invitation.id], else: []))}>
+                            <%= render AzimuttWeb.UserSessionView, "_input_text.html", f: f, field: :email, type: :email, readonly: @invitation != nil %>
                             <%= render AzimuttWeb.UserSessionView, "_input_text.html", f: f, field: :name %>
                             <%= render AzimuttWeb.UserSessionView, "_input_text.html", f: f, field: :password, type: :password %>
                             <%= render AzimuttWeb.UserSessionView, "_submit_button.html", text: "Register" %>

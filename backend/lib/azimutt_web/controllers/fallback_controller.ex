@@ -4,7 +4,7 @@ defmodule AzimuttWeb.FallbackController do
   See `Phoenix.Controller.action_fallback/1` for more details.
   """
   use AzimuttWeb, :controller
-  import AzimuttWeb.Utils.ControllerHelpers, only: [to_message: 1]
+  import AzimuttWeb.Utils.ControllerHelpers, only: [registration_disabled_message: 0, to_message: 1]
 
   # This clause handles errors returned by Ecto's insert/update/delete.
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
@@ -30,6 +30,15 @@ defmodule AzimuttWeb.FallbackController do
     |> put_layout({AzimuttWeb.LayoutView, "empty.html"})
     |> put_root_layout({AzimuttWeb.LayoutView, "root_hfull.html"})
     |> render("403.html", message: "Forbidden")
+  end
+
+  def call(conn, {:error, :registration_disabled}) do
+    conn
+    |> put_status(:forbidden)
+    |> put_view(AzimuttWeb.ErrorView)
+    |> put_layout({AzimuttWeb.LayoutView, "empty.html"})
+    |> put_root_layout({AzimuttWeb.LayoutView, "root_hfull.html"})
+    |> render("403.html", message: registration_disabled_message())
   end
 
   def call(conn, {:error, :not_found}) do

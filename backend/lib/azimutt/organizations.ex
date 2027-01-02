@@ -219,6 +219,24 @@ defmodule Azimutt.Organizations do
     |> Repo.one()
   end
 
+  @doc "Get an invitation only if it can still be accepted."
+  def get_pending_invitation(id, now) do
+    if is_binary(id) && Uuid.valid?(id) do
+      pending_invitations_query(now) |> where([oi], oi.id == ^id) |> Repo.one() |> Result.from_nillable()
+    else
+      {:error, :not_found}
+    end
+  end
+
+  def has_pending_invitation?(email, now) when is_binary(email), do: pending_invitations_query(now) |> where([oi], oi.sent_to == ^email) |> Repo.exists?()
+  def has_pending_invitation?(_email, _now), do: false
+
+  defp pending_invitations_query(now) do
+    OrganizationInvitation
+    |> join(:inner, [oi], o in Organization, on: o.id == oi.organization_id and is_nil(o.deleted_at))
+    |> where([oi], oi.expire_at > ^now and is_nil(oi.cancel_at) and is_nil(oi.accepted_at) and is_nil(oi.refused_at))
+  end
+
   def create_organization_invitation(attrs, url_fun, organization_id, current_user, now) when is_function(url_fun, 1) do
     %OrganizationInvitation{}
     |> OrganizationInvitation.create_changeset(attrs, organization_id, current_user, Timex.shift(now, days: 7))

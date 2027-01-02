@@ -32,6 +32,9 @@ defmodule AzimuttWeb.Utils.ControllerHelpers do
     end
   end
 
+  def registration_disabled_message,
+    do: "Registration is disabled on this instance. Ask an organization owner to invite you, then open the invitation link and register with the invited email."
+
   @doc "Best effort user facing message for any error shape, never fails: it's used in error paths."
   def to_message(%Ecto.Changeset{} = changeset), do: changeset |> changeset_errors() |> Enum.join(", ")
   def to_message({kind, message}) when is_atom(kind) and is_binary(message), do: message

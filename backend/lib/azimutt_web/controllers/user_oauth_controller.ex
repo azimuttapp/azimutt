@@ -5,7 +5,7 @@ defmodule AzimuttWeb.UserOauthController do
   alias Azimutt.Accounts
   alias Azimutt.Utils.Result
   alias AzimuttWeb.UserAuth
-  import AzimuttWeb.Utils.ControllerHelpers, only: [to_message: 1]
+  import AzimuttWeb.Utils.ControllerHelpers, only: [registration_disabled_message: 0, to_message: 1]
   action_fallback AzimuttWeb.FallbackController
 
   # credo:disable-for-lines:4 Credo.Check.Readability.MaxLineLength
@@ -100,6 +100,8 @@ defmodule AzimuttWeb.UserOauthController do
 
   defp error_message(:email_not_verified),
     do: "An Azimutt account already exists with this email, please verify it on GitHub or login with your password."
+
+  defp error_message(:registration_disabled), do: registration_disabled_message()
 
   defp error_message({kind, message}) when kind in [:stripe, :organization],
     do: "#{message}. Your account was not created, please retry in a few minutes or contact #{Azimutt.config(:support_email)} if it persists."

@@ -177,6 +177,12 @@ At least one of authentication methods should be defined:
 - `SKIP_EMAIL_CONFIRMATION` (optional): if `true`, users will not be asked to confirm their email (either blocked or soft)
 - `REQUIRE_EMAIL_CONFIRMATION` (optional): if `true`, users will not be allowed to use Azimutt until they confirm their email, otherwise they will have a soft confirmation banner
 - `REQUIRE_EMAIL_ENDS_WITH` (optional): force all users to use an email ending with a suffix, your domain name for example
+- `DISABLE_REGISTRATION` (optional): if `true`, visitors can't create an account anymore (password, GitHub, Heroku or Clever Cloud), existing users can still login. There are two exceptions:
+    - the first account of the instance, so create yours before sharing the url of a new instance
+    - people invited to an organization, with the invited email only. They have to open the invitation link, or to login with GitHub using this email (verified on GitHub). `REQUIRE_EMAIL_ENDS_WITH` still applies to them
+        - any organization owner can invite people, and any user can create an organization
+        - invitations need a plan with several users (see `ORGANIZATION_DEFAULT_PLAN`, the `free` and `solo` ones have only one)
+        - without `EMAIL_ADAPTER`, invitations are not sent: owners can copy the invitation link from the organization members page
 - `ORGANIZATION_DEFAULT_PLAN` (optional, values: `free`, `solo`, `team`, `enterprise` or `pro`): define the plan an organization has by default when created
 - `GLOBAL_ORGANIZATION` (optional): an organization id, if set, all new users will be added to this organization
     - `GLOBAL_ORGANIZATION_ALONE` (optional): if `true`, only the global organization is shown (allows to work like a mono-tenant app)
