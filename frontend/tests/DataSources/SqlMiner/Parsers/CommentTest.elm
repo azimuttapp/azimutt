@@ -15,6 +15,9 @@ suite =
             , testStatement ( parseTableComment, "view" )
                 "COMMENT ON VIEW public.table1 IS 'A comment';"
                 { schema = Just "public", table = "table1", comment = "A comment" }
+            , testStatement ( parseTableComment, "materialized view" )
+                "COMMENT ON MATERIALIZED VIEW public.table1 IS 'A comment';"
+                { schema = Just "public", table = "table1", comment = "A comment" }
             , testStatement ( parseTableComment, "with quotes" )
                 "COMMENT ON TABLE public.table1 IS 'A ''good'' comment';"
                 { schema = Just "public", table = "table1", comment = "A 'good' comment" }

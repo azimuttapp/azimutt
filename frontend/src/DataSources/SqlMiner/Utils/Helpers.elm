@@ -1,4 +1,4 @@
-module DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnType, buildColumnValue, buildComment, buildConstraintName, buildEnumValue, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, buildTypeName, commaSplit, deferrable, noEnclosingQuotes, parseIndexDefinition, sqlTriggers)
+module DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnType, buildColumnValue, buildComment, buildConstraintName, buildEnumValue, buildGenerated, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, buildTypeName, commaSplit, deferrable, noEnclosingQuotes, parseIndexDefinition, sqlTriggers)
 
 import DataSources.SqlMiner.Utils.Types exposing (ParseError, RawSql, SqlColumnName, SqlColumnType, SqlColumnValue, SqlComment, SqlConstraintName, SqlEnumValue, SqlSchemaName, SqlStatement, SqlTableName, SqlTypeName)
 import Libs.Nel as Nel
@@ -7,7 +7,7 @@ import Libs.Regex as Regex
 
 parseIndexDefinition : String -> Result (List ParseError) (List SqlColumnName)
 parseIndexDefinition definition =
-    case definition |> Regex.matches ("^\\((?<columns>[^)]+)\\)" ++ deferrable ++ ".*$") of
+    case definition |> Regex.matches ("^(?:NULLS\\s+(?:NOT\\s+)?DISTINCT\\s*)?\\((?<columns>[^)]+)\\)" ++ deferrable ++ ".*$") of
         (Just columns) :: [] ->
             Ok (columns |> String.split "," |> List.map String.trim)
 
@@ -63,6 +63,13 @@ buildColumnType name =
 buildColumnValue : String -> SqlColumnValue
 buildColumnValue value =
     value |> String.trim |> noEnclosingQuotes |> noEnclosingParenthesis
+
+
+{-| Remove the sequence options of identity columns
+-}
+buildGenerated : String -> SqlColumnValue
+buildGenerated value =
+    value |> String.trim |> extract "^(GENERATED\\s.*\\sAS\\s+IDENTITY)\\s*\\([^()]*\\)$"
 
 
 buildTypeName : String -> SqlTypeName

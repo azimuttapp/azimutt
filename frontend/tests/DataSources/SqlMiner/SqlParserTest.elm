@@ -1,7 +1,7 @@
 module DataSources.SqlMiner.SqlParserTest exposing (..)
 
 import DataSources.SqlMiner.Parsers.AlterTable exposing (TableConstraint(..), TableUpdate(..))
-import DataSources.SqlMiner.SqlParser exposing (Command(..), buildStatements, hasKeyword, parseCommand, splitLines)
+import DataSources.SqlMiner.SqlParser exposing (Command(..), buildStatements, parse, parseCommand, splitLines)
 import DataSources.SqlMiner.TestHelpers.Tests exposing (parsedColumn, parsedTable, testStatement)
 import Expect
 import Libs.Nel as Nel exposing (Nel)
@@ -187,6 +187,33 @@ suite =
                       AS $$ BEGIN RETURN '{}'::json; END; $$;"""
                 ]
             ]
+        , describe "parse"
+            [ test "comments in a table"
+                (\_ ->
+                    """CREATE TABLE posts (
+                         status text CHECK (status IN (
+                           'draft', -- it's new, 'not' ready
+                           'done' -- 'published', 'archived'
+                         )),
+
+                         -- relations
+                         author int REFERENCES users(id) -- ex: 1, 2
+                         -- reviewer int,
+                       );"""
+                        |> parse
+                        |> Expect.equal
+                            ( []
+                            , [ CreateTable
+                                    { parsedTable
+                                        | table = "posts"
+                                        , columns =
+                                            Nel { parsedColumn | name = "status", kind = "text", check = Just "status IN ( 'draft', 'done' )" }
+                                                [ { parsedColumn | name = "author", kind = "int", foreignKey = Just ( Nothing, { schema = Nothing, table = "users", column = Just "id" } ) } ]
+                                    }
+                              ]
+                            )
+                )
+            ]
         , describe "parseCommand"
             [ testStatement ( parseCommand, "parse create table" )
                 "CREATE TABLE aaa.bbb (ccc int);"
@@ -197,6 +224,9 @@ suite =
             , testStatement ( parseCommand, "parse table comment" )
                 "COMMENT ON TABLE public.table1 IS 'A comment';"
                 (TableComment { schema = Just "public", table = "table1", comment = "A comment" })
+            , testStatement ( parseCommand, "parse materialized view comment" )
+                "COMMENT ON MATERIALIZED VIEW public.view1 IS 'A comment';"
+                (TableComment { schema = Just "public", table = "view1", comment = "A comment" })
             , testStatement ( parseCommand, "parse column comment" )
                 "COMMENT ON COLUMN public.table1.col IS 'A comment';"
                 (ColumnComment { schema = Just "public", table = "table1", column = "col", comment = "A comment" })
@@ -209,17 +239,37 @@ suite =
             , testStatement ( parseCommand, "ignore GO" )
                 "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;"
                 (Ignored (Nel { index = 0, text = "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;" } []))
-            ]
-        , describe "hasKeyword"
-            [ test "keyword" (\_ -> "  END" |> hasKeyword "END" |> Expect.equal True)
-            , test "lowercase at the end" (\_ -> "  end;" |> hasKeyword "END" |> Expect.equal True)
-            , test "column name" (\_ -> "  `end` timestamp," |> hasKeyword "END" |> Expect.equal False)
-            , test "inside column name" (\_ -> "  pending bool," |> hasKeyword "END" |> Expect.equal False)
-            , test "start column name" (\_ -> "  end_at timestamp," |> hasKeyword "END" |> Expect.equal False)
-            , test "with numbers" (\_ -> "CREATE TABLE 0end1 (" |> hasKeyword "END" |> Expect.equal False)
-            , test "inside name" (\_ -> "CREATE TABLE job_end (" |> hasKeyword "END" |> Expect.equal False)
-            , test "inside string" (\_ -> "COMMENT ON COLUMN public.t1.c1 IS 'Item end date'" |> hasKeyword "END" |> Expect.equal False)
-            , test "$$ separator" (\_ -> "$$;" |> hasKeyword "\\$\\$;" |> Expect.equal True)
+            , describe "ignored statements"
+                ([ "ALTER VIEW public.v OWNER TO admin;"
+                 , "ALTER MATERIALIZED VIEW public.v OWNER TO admin;"
+                 , "ALTER DATABASE app OWNER TO admin;"
+                 , "COMMENT ON DATABASE app IS 'a';"
+                 , "ALTER PROCEDURE public.p(IN a integer) OWNER TO admin;"
+                 , "COMMENT ON PROCEDURE public.p(IN a integer) IS 'a';"
+                 , "CREATE OR REPLACE PROCEDURE p() AS $$ SELECT 1; $$;"
+                 , "CREATE DEFINER=`root`@`localhost` PROCEDURE p() SELECT 1;"
+                 , "CREATE OR REPLACE FUNCTION f() RETURNS int AS $$ SELECT 1; $$;"
+                 , "COMMENT ON FUNCTION public.f(a text) IS 'a';"
+                 , "COMMENT ON AGGREGATE public.f(integer) IS 'a';"
+                 , "CREATE CONSTRAINT TRIGGER t AFTER INSERT ON users FOR EACH ROW EXECUTE FUNCTION f();"
+                 , "CREATE EVENT TRIGGER t ON ddl_command_start EXECUTE FUNCTION f();"
+                 , "ALTER EVENT TRIGGER t OWNER TO admin;"
+                 , "ALTER DOMAIN public.email OWNER TO admin;"
+                 , "COMMENT ON DOMAIN public.email IS 'a';"
+                 , "COMMENT ON POLICY p ON public.users IS 'a';"
+                 , "ALTER PUBLICATION p ADD TABLE ONLY public.users;"
+                 , "CREATE STATISTICS public.s ON a, b FROM public.users;"
+                 , "ALTER STATISTICS public.s OWNER TO admin;"
+                 , "INSERT OR IGNORE INTO users (id) VALUES (1);"
+                 , "INSERT IGNORE INTO users (id) VALUES (1);"
+                 , "COPY public.users (id) FROM stdin;"
+                 , "BEGIN;"
+                 , "COMMIT;"
+                 ]
+                    |> List.map (\sql -> testStatement ( parseCommand, sql ) sql (Ignored (Nel { index = 0, text = sql } [])))
+                )
+            , test "don't ignore a view change"
+                (\_ -> Nel { index = 0, text = "ALTER VIEW v AS SELECT id FROM users;" } [] |> parseCommand |> Expect.err)
             ]
         ]
 

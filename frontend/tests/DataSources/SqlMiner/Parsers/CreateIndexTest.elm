@@ -19,6 +19,9 @@ suite =
             , testStatement ( parseCreateIndex, "lowercase, no schema, multiple columns, many spaces" )
                 "create index  unique_kind  on  users  (kind_type, kind_id);"
                 { name = "unique_kind", table = { schema = Nothing, table = "users" }, columns = Nel "kind_type" [ "kind_id" ], definition = "(kind_type, kind_id)" }
+            , testStatement ( parseCreateIndex, "if not exists" )
+                "CREATE INDEX IF NOT EXISTS users_name ON users (name);"
+                { name = "users_name", table = { schema = Nothing, table = "users" }, columns = Nel "name" [], definition = "(name)" }
             , testStatement ( parseCreateIndex, "complex" )
                 "CREATE INDEX phone_idx ON public.accounts USING btree (phone_number) WHERE (phone_number IS NOT NULL);"
                 { name = "phone_idx", table = { schema = Just "public", table = "accounts" }, columns = Nel "phone_number" [], definition = "USING btree (phone_number) WHERE (phone_number IS NOT NULL)" }

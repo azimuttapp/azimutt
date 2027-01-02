@@ -12,7 +12,7 @@ type alias ParsedIndex =
 
 parseCreateIndex : SqlStatement -> Result (List ParseError) ParsedIndex
 parseCreateIndex statement =
-    case statement |> buildSqlLine |> Regex.matches "^CREATE INDEX\\s+(?<name>[^ ]+)\\s+ON(?:\\s+ONLY)?\\s+(?:(?<schema>[^ .]+)\\.)?(?<table>[^ (]+)\\s*(?<definition>.+);$" of
+    case statement |> buildSqlLine |> Regex.matches "^CREATE INDEX(?:\\s+IF NOT EXISTS)?\\s+(?<name>[^ ]+)\\s+ON(?:\\s+ONLY)?\\s+(?:(?<schema>[^ .]+)\\.)?(?<table>[^ (]+)\\s*(?<definition>.+);$" of
         (Just name) :: schema :: (Just table) :: (Just definition) :: [] ->
             parseIndexDefinition definition
                 |> Result.andThen (\columns -> Nel.fromList columns |> Result.fromMaybe [ "Index can't have empty columns" ])
