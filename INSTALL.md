@@ -46,7 +46,13 @@ docker pull ghcr.io/azimuttapp/azimutt:main
 #### Step 2: Run the Docker container
 
 Now, we'll need to run the container using the image we've just pulled.
-But just before, you need to configure [environment variables](#environment-variables) and give them to your Docker container. For that you can use the `--env-file` option with a the `.env.example` file set up with your configuration.
+But just before, you need to configure [environment variables](#environment-variables) and give them to your Docker container. For that you can use the `--env-file` option with a copy of the [`.env.example`](./.env.example) file set up with your configuration.
+
+A few things to check in this file:
+
+- `PHX_SCHEME`: keep `http` to access Azimutt with `http://`, remove it when it is behind a reverse proxy handling `https://`
+- `DATABASE_URL`: inside the container, `localhost` is the container itself, use a host the container can reach
+- Docker reads values as they are: don't add `export`, quotes or comments at the end of a line
 
 ```bash
 docker run -d --name azimutt \
@@ -56,6 +62,8 @@ ghcr.io/azimuttapp/azimutt:main
 ```
 
 The Azimutt application should now be running on `http://localhost:4000`.
+
+There is no default user in the Docker image: create your account on `http://localhost:4000/register` first.
 
 
 ### Build your own Docker image
@@ -76,13 +84,13 @@ git clone git@github.com:azimuttapp/azimutt.git
 
 #### Step 2: Set up environment variables
 
-Define your [environment variables](#environment-variables), you can copy the `.env.exemple` to `.env` and edit it with your values:
+Define your [environment variables](#environment-variables), you can copy the `.env.example` to `.env` and edit it with your values:
 
 ```bash
 cp .env.example .env
 ```
 
-On linux and Windows remove the `export` in front of the variables in the file.
+See [above](#step-2-run-the-docker-container) what to check in this file.
 
 
 #### Step 3: Build the Docker image
@@ -106,6 +114,8 @@ azimutt:latest
 
 The Azimutt application should now be running on `http://localhost:4000`.
 
+There is no default user in the Docker image: create your account on `http://localhost:4000/register` first.
+
 
 ### Bare metal installation
 
@@ -127,6 +137,7 @@ These are the basic variables you will **need** to set up Azimutt:
 - `PHX_SERVER` (optional): if `true`, start the Phoenix server in server mode
 - `PHX_PROTOCOL` (optional, values: `ipv6` or `ipv4`, default: `ipv6`): if `ipv4`, the Phoenix server will listen to IPv4, otherwise IPv6
 - `PHX_HOST` (required): host of the deployed website (ex: `localhost` or `azimutt.app`), it's used to build absolute urls
+- `PHX_SCHEME` (optional, values: `https` or `http`, default: `https`): how users access Azimutt. Keep `https` when it's behind a reverse proxy handling TLS. With `http`, the session cookie works without TLS (otherwise browsers ignore it, and login and register fail with a 403 error) and absolute urls use `http` with `PORT`, so publish the same port. Use it only on your machine or a trusted network
 - `PORT` (required): the port the server will listen to (ex: `4000`)
 - `SECRET_KEY_BASE` (required): the secret used for server encryption (cookies and others), should be at least 64 bytes and you probably want a random value for it
 - `LICENCE_KEY` (optional): the licence key to unlock paid features, contact us if you need one (contact@azimutt.app)

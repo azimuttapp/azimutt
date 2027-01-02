@@ -26,11 +26,15 @@ end
 
 host = System.fetch_env!("PHX_HOST")
 port = String.to_integer(System.fetch_env!("PORT"))
+scheme = System.get_env("PHX_SCHEME") || "https"
+if scheme not in ["http", "https"], do: raise("environment variable PHX_SCHEME is invalid: '#{scheme}', expected values: http or https")
+
 global_organization = System.get_env("GLOBAL_ORGANIZATION")
 # TODO: REQUIRE_GITHUB_ORGANIZATION: allow users only from this github orga
 
 config :azimutt,
   host: host,
+  scheme: scheme,
   licence: System.get_env("LICENCE_KEY"),
   gateway_url: System.get_env("GATEWAY_URL"),
   skip_public_site: !(System.get_env("PUBLIC_SITE") == "true"),
@@ -66,7 +70,7 @@ if config_env() == :prod || config_env() == :staging do
   if System.get_env("PHX_SERVER") == "true", do: config(:azimutt, AzimuttWeb.Endpoint, server: true)
 
   config :azimutt, AzimuttWeb.Endpoint,
-    url: [host: host, port: 443, scheme: "https"],
+    url: [host: host, port: if(scheme == "http", do: port, else: 443), scheme: scheme],
     http: [
       # Enable IPv6 and bind on all interfaces.
       # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
