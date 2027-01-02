@@ -26,7 +26,7 @@
             // remove url params everywhere, they can have database urls with credentials or project tokens
             mask_personal_data_properties: true,
             disable_capture_url_hashes: true,
-            custom_personal_data_properties: ['database','sql','prisma','json','aml','project','sample','name','storage','token','url','gateway','auth-token','project-url','database-source','sql-source','json-source','prisma-source','aml-source','source-url'],
+            custom_personal_data_properties: ['invitation','database','sql','prisma','json','aml','project','sample','name','storage','token','url','gateway','auth-token','project-url','database-source','sql-source','json-source','prisma-source','aml-source','source-url'],
             before_send: event => {
                 const clean = v => typeof v === 'string' ? withoutInvitation(v.replace(/(https?:\/\/[^\s"'?#]*)[?#][^\s"']*/g, '$1')) :
                     Array.isArray(v) ? v.map(clean) :

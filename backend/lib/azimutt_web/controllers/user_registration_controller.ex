@@ -26,6 +26,9 @@ defmodule AzimuttWeb.UserRegistrationController do
          do: register(conn, params, invitation, now)
   end
 
+  # same page as for any bad request, but without an exception having the whole request, so the invitation link, in its message
+  def create(conn, _params), do: conn |> put_status(:bad_request) |> put_layout(false) |> put_root_layout(false) |> put_view(AzimuttWeb.ErrorView) |> render("400.html")
+
   # the invitation is needed only when the registration is disabled, it's checked again on the account creation
   defp check_access(params, now) do
     if Accounts.registration_open?() do

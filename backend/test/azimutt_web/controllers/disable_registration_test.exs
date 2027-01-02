@@ -83,8 +83,15 @@ defmodule AzimuttWeb.DisableRegistrationTest do
 
     test "invalid registrations show errors", %{conn: conn} do
       assert conn |> register("bad") |> html_response(200) =~ "must have the @ sign and no spaces"
-      assert_raise Phoenix.ActionClauseError, fn -> conn |> post("/register", %{}) end
+      # no exception: it would be sent to Sentry with the whole request
+      assert conn |> post("/register?invitation=#{Ecto.UUID.generate()}", %{}) |> html_response(400) == "Bad Request"
     end
+  end
+
+  test "invitation links are not kept in frontend events" do
+    id = Ecto.UUID.generate()
+    {:ok, event} = Azimutt.Tracking.frontend_event("test", %{"from" => "https://azimutt.acme.test/invitations/#{id}", "nb" => 1}, nil, nil, nil)
+    assert event.details == %{"from" => "https://azimutt.acme.test/invitations/:id", "nb" => 1}
   end
 
   test "invitation links are not sent to Sentry" do
@@ -206,6 +213,32 @@ defmodule AzimuttWeb.DisableRegistrationTest do
         conn |> register(@invited, invitation.id) |> assert_refused()
         assert conn |> github(@invited, uid: 2) |> Phoenix.Controller.get_flash(:error) =~ @disabled
         assert length(emails()) == nb_users
+      end
+    end
+
+    test "the invitation link of someone else can't be used", %{conn: conn} do
+      admin = user_fixture()
+      organization = organization_fixture(admin)
+      mine = organization |> invitation_fixture(admin)
+      other = organization |> invitation_fixture(admin, "other@acme.test")
+      conn |> register("other@acme.test", mine.id) |> assert_refused()
+      conn |> register(@invited, other.id) |> assert_refused()
+      assert emails() == [admin.email]
+      assert conn |> register("other@acme.test", other.id) |> redirected_to() == "/invitations/#{other.id}"
+    end
+
+    test "registering uses all the pending invitations of the email", %{conn: conn} do
+      admin = user_fixture()
+
+      for create <- [&register(conn, @invited, &1.id), fn _ -> conn |> github(@invited) end] do
+        [used, same_email] = [invite(admin), invite(admin)]
+        another = admin |> organization_fixture() |> invitation_fixture(admin, "other@acme.test")
+        assert create.(used) |> redirected_to()
+        user = Repo.get_by!(User, email: @invited)
+        assert [used, same_email, another] |> Enum.map(&Repo.reload!(&1).answered_by_id) == [user.id, user.id, nil]
+
+        user |> Ecto.Changeset.change(email: "changed#{System.unique_integer()}@acme.test") |> Repo.update!()
+        conn |> register(@invited, same_email.id) |> assert_refused()
       end
     end
 
@@ -343,9 +376,9 @@ defmodule AzimuttWeb.DisableRegistrationTest do
 
   defp invite(admin), do: admin |> organization_fixture() |> invitation_fixture(admin)
 
-  defp invitation_fixture(organization, admin) do
+  defp invitation_fixture(organization, admin, email \\ @invited) do
     {:ok, %OrganizationInvitation{} = invitation} =
-      Organizations.create_organization_invitation(%{sent_to: @invited}, &"/invitations/#{&1}", organization.id, admin, DateTime.utc_now())
+      Organizations.create_organization_invitation(%{sent_to: email}, &"/invitations/#{&1}", organization.id, admin, DateTime.utc_now())
 
     invitation
   end
