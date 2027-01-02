@@ -14,25 +14,13 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         }
       },
       "additionalProperties": false
@@ -41,35 +29,19 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         },
         "name": {
           "$ref": "#/definitions/EntityName"
         },
         "kind": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/EntityKind"
-            }
-          ]
+          "$ref": "#/definitions/EntityKind"
         },
         "def": {
           "type": "string"
@@ -81,11 +53,7 @@
           }
         },
         "pk": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/PrimaryKey"
-            }
-          ]
+          "$ref": "#/definitions/PrimaryKey"
         },
         "indexes": {
           "type": "array",
@@ -151,11 +119,7 @@
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/EntityExtra"
-            }
-          ]
+          "$ref": "#/definitions/EntityExtra"
         }
       },
       "required": [
@@ -167,25 +131,13 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         },
         "entity": {
           "$ref": "#/definitions/EntityName"
@@ -224,11 +176,7 @@
           "type": "boolean"
         },
         "default": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/AttributeValue"
-            }
-          ]
+          "$ref": "#/definitions/AttributeValue"
         },
         "attrs": {
           "type": "array",
@@ -257,11 +205,7 @@
                 "type": "object",
                 "properties": {
                   "value": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/AttributeValue"
-                      }
-                    ]
+                    "$ref": "#/definitions/AttributeValue"
                   },
                   "freq": {
                     "type": "number"
@@ -286,28 +230,16 @@
               }
             },
             "min": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/AttributeValue"
-                }
-              ]
+              "$ref": "#/definitions/AttributeValue"
             },
             "max": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/AttributeValue"
-                }
-              ]
+              "$ref": "#/definitions/AttributeValue"
             }
           },
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/AttributeExtra"
-            }
-          ]
+          "$ref": "#/definitions/AttributeExtra"
         }
       },
       "required": [
@@ -320,25 +252,13 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         },
         "entity": {
           "$ref": "#/definitions/EntityName"
@@ -390,11 +310,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/ConstraintName"
-            }
-          ]
+          "$ref": "#/definitions/ConstraintName"
         },
         "attrs": {
           "type": "array",
@@ -421,11 +337,7 @@
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/IndexExtra"
-            }
-          ]
+          "$ref": "#/definitions/IndexExtra"
         }
       },
       "required": [
@@ -437,11 +349,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/ConstraintName"
-            }
-          ]
+          "$ref": "#/definitions/ConstraintName"
         },
         "attrs": {
           "type": "array",
@@ -477,11 +385,7 @@
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/IndexExtra"
-            }
-          ]
+          "$ref": "#/definitions/IndexExtra"
         }
       },
       "required": [
@@ -493,11 +397,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/ConstraintName"
-            }
-          ]
+          "$ref": "#/definitions/ConstraintName"
         },
         "attrs": {
           "type": "array",
@@ -527,11 +427,7 @@
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/IndexExtra"
-            }
-          ]
+          "$ref": "#/definitions/IndexExtra"
         }
       },
       "required": [
@@ -547,11 +443,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/ConstraintName"
-            }
-          ]
+          "$ref": "#/definitions/ConstraintName"
         },
         "origin": {
           "type": "string",
@@ -576,11 +468,7 @@
               "$ref": "#/definitions/AttributePath"
             },
             "value": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/AttributeValue"
-                }
-              ]
+              "$ref": "#/definitions/AttributeValue"
             }
           },
           "required": [
@@ -592,11 +480,7 @@
           "type": "string"
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/RelationExtra"
-            }
-          ]
+          "$ref": "#/definitions/RelationExtra"
         }
       },
       "required": [
@@ -609,25 +493,13 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         },
         "entity": {
           "$ref": "#/definitions/EntityName"
@@ -639,11 +511,7 @@
           }
         },
         "cardinality": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/RelationCardinality"
-            }
-          ]
+          "$ref": "#/definitions/RelationCardinality"
         }
       },
       "required": [
@@ -664,25 +532,13 @@
       "type": "object",
       "properties": {
         "database": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseName"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseName"
         },
         "catalog": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/CatalogName"
-            }
-          ]
+          "$ref": "#/definitions/CatalogName"
         },
         "schema": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/SchemaName"
-            }
-          ]
+          "$ref": "#/definitions/SchemaName"
         },
         "name": {
           "$ref": "#/definitions/TypeName"
@@ -709,11 +565,7 @@
           "type": "string"
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/TypeExtra"
-            }
-          ]
+          "$ref": "#/definitions/TypeExtra"
         }
       },
       "required": [
@@ -773,25 +625,13 @@
                 "type": "object",
                 "properties": {
                   "database": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/DatabaseName"
-                      }
-                    ]
+                    "$ref": "#/definitions/DatabaseName"
                   },
                   "catalog": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/CatalogName"
-                      }
-                    ]
+                    "$ref": "#/definitions/CatalogName"
                   },
                   "schema": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/SchemaName"
-                      }
-                    ]
+                    "$ref": "#/definitions/SchemaName"
                   },
                   "line": {
                     "type": "number"
@@ -1030,11 +870,7 @@
           "type": "object",
           "properties": {
             "name": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/DatabaseName"
-                }
-              ]
+              "$ref": "#/definitions/DatabaseName"
             },
             "kind": {
               "type": "string",
@@ -1071,11 +907,7 @@
           "additionalProperties": false
         },
         "extra": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/DatabaseExtra"
-            }
-          ]
+          "$ref": "#/definitions/DatabaseExtra"
         }
       },
       "additionalProperties": false,

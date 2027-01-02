@@ -344,6 +344,12 @@ function buildJsonSchema(definitions: Record<string, z.ZodType>) {
         uri: id => `#/definitions/${id}`,
         override: ({zodSchema, jsonSchema}) => {
             if (zodSchema._zod.def.type === 'date') Object.assign(jsonSchema, {type: 'string', format: 'date-time'})
+            // zod wraps the references of optional properties: {allOf: [{$ref}]} => {$ref}
+            if (jsonSchema.allOf?.length === 1 && Object.keys(jsonSchema).length === 1) {
+                const [schema] = jsonSchema.allOf
+                delete jsonSchema.allOf
+                Object.assign(jsonSchema, schema)
+            }
             // used to extend `Extra`, so other properties are allowed
             if (zodSchema._zod.def.type === 'intersection') jsonSchema.allOf?.forEach(s => typeof s === 'object' && s.additionalProperties === false && delete s.additionalProperties)
         }
