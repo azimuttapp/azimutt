@@ -10,6 +10,7 @@ module DataSources.SqlMiner.SqlSplitter exposing (isRoutine, splitStatements)
 import DataSources.Helpers exposing (SourceLine)
 import DataSources.SqlMiner.Utils.Types exposing (SqlStatement)
 import Regex exposing (Regex)
+import Set exposing (Set)
 
 
 
@@ -44,95 +45,96 @@ type Mode
 
 
 type alias Scan =
-    { text : String, code : String, mode : Mode, orphanQuote : Bool }
+    { text : String, code : String, mode : Mode, orphanQuote : Bool, unclosed : Set String }
 
 
 splitStatements : List SourceLine -> List SqlStatement
 splitStatements lines =
-    readLines ";" InCode lines [] |> groupLines
+    readLines ";" InCode Set.empty lines [] |> groupLines
 
 
-{-| `elements` are in reverse order
+{-| `elements` are in reverse order, `unclosed` are the opening marks without any closing one until the end (to not search it again)
 -}
-readLines : String -> Mode -> List SourceLine -> List Element -> List Element
-readLines delimiter mode lines elements =
+readLines : String -> Mode -> Set String -> List SourceLine -> List Element -> List Element
+readLines delimiter mode unclosed lines elements =
     case lines of
         [] ->
             List.reverse elements
 
         line :: next ->
             if mode == InCopy then
-                readLines delimiter (isCopyEnd line |> cond InCode InCopy) next elements
+                readLines delimiter (isCopyEnd line |> cond InCode InCopy) unclosed next elements
 
             else if mode == InCode && (line.text |> String.trimLeft |> String.startsWith "#") then
-                readLines delimiter mode next (Gap :: elements)
+                readLines delimiter mode unclosed next (Gap :: elements)
 
             else if mode == InCode && Regex.contains psqlCommandRegex line.text then
-                readLines delimiter mode next (Separator :: elements)
+                readLines delimiter mode unclosed next (Separator :: elements)
 
             else
                 case ( mode, line.text |> Regex.find delimiterRegex |> List.concatMap .submatches ) of
                     ( InCode, (Just newDelimiter) :: _ ) ->
-                        readLines newDelimiter mode next (Separator :: elements)
+                        readLines newDelimiter mode unclosed next (Separator :: elements)
 
                     _ ->
                         let
                             scan : Scan
                             scan =
-                                scanLine delimiter next mode line.text
+                                scanLine delimiter unclosed next mode line.text
 
                             addCode : String -> End -> List Element
                             addCode text end =
                                 Code { line = { line | text = text }, code = scan.code, end = end } :: elements
                         in
                         if scan.text |> String.trim |> String.isEmpty then
-                            readLines delimiter scan.mode next (Gap :: elements)
+                            readLines delimiter scan.mode scan.unclosed next (Gap :: elements)
 
                         else if Regex.contains batchRegex scan.code then
-                            readLines delimiter scan.mode next (Separator :: elements)
+                            readLines delimiter scan.mode scan.unclosed next (Separator :: elements)
 
-                        else if Regex.contains copyRegex scan.code && List.any isCopyEnd next then
-                            readLines delimiter InCopy next (addCode scan.text Semicolon)
+                        else if Regex.contains copyRegex scan.code && hasCopyEnd next then
+                            readLines delimiter InCopy scan.unclosed next (addCode scan.text Semicolon)
 
                         else if delimiter /= ";" && (scan.code |> String.endsWith delimiter) then
                             case scan.text |> String.dropRight (String.length delimiter) |> String.trimRight of
                                 "" ->
-                                    readLines delimiter scan.mode next (Separator :: elements)
+                                    readLines delimiter scan.mode scan.unclosed next (Separator :: elements)
 
                                 text ->
-                                    readLines delimiter scan.mode next (addCode text CustomDelimiter)
+                                    readLines delimiter scan.mode scan.unclosed next (addCode text CustomDelimiter)
 
                         else if scan.code |> String.endsWith ";" then
                             -- also with a custom delimiter, in case it is never reset
-                            readLines delimiter scan.mode next (addCode scan.text Semicolon)
+                            readLines delimiter scan.mode scan.unclosed next (addCode scan.text Semicolon)
 
                         else
-                            readLines delimiter scan.mode next (addCode scan.text NoEnd)
+                            readLines delimiter scan.mode scan.unclosed next (addCode scan.text NoEnd)
 
 
 {-| A quote can be escaped with a backslash (`'it\'s'`) but a string can also end with one (`'C:\'`), depending on the database.
 So guess from the next character, and use the other option when it leaves an orphan quote.
 -}
-scanLine : String -> List SourceLine -> Mode -> String -> Scan
-scanLine delimiter next mode line =
+scanLine : String -> Set String -> List SourceLine -> Mode -> String -> Scan
+scanLine delimiter unclosed next mode line =
     let
         scanWith : Regex -> Scan
         scanWith tokenRegex =
-            scanText tokenRegex delimiter next line { text = "", code = "", mode = mode, orphanQuote = False }
+            scanText tokenRegex delimiter next line { text = "", code = "", mode = mode, orphanQuote = False, unclosed = unclosed }
     in
-    if line |> String.contains "\\'" then
-        let
-            ( first, second ) =
-                if Regex.contains escapedQuoteRegex line then
-                    ( scanWith backslashTokenRegex, scanWith standardTokenRegex )
+    if Regex.contains escapedQuoteRegex line then
+        scanWith backslashTokenRegex
+            |> (\scan -> (scan.orphanQuote && scan.mode == InCode) |> cond (scan |> orElse (scanWith standardTokenRegex)) scan)
 
-                else
-                    ( scanWith standardTokenRegex, scanWith backslashTokenRegex )
-        in
-        (first.orphanQuote && not second.orphanQuote) |> cond second first
+    else if (line |> String.contains "\\'") || (line |> String.contains "\\\"") then
+        scanWith standardTokenRegex |> orElse (scanWith backslashTokenRegex)
 
     else
         scanWith standardTokenRegex
+
+
+orElse : Scan -> Scan -> Scan
+orElse other scan =
+    (scan.orphanQuote && not other.orphanQuote) |> cond other scan
 
 
 {-| Direct recursive calls (no pipe), so Elm compiles them to a loop: a line can have many tokens.
@@ -169,11 +171,11 @@ scanText tokenRegex delimiter next text scan =
                         if String.length comment >= 4 && (comment |> String.trimRight |> String.endsWith "*/") then
                             scanText tokenRegex delimiter next after (scan |> add (before ++ " ") (before ++ " "))
 
-                        else if next |> List.any (.text >> String.contains "*/") then
+                        else if not (scan.unclosed |> Set.member "/*") && (next |> List.any (.text >> String.contains "*/")) then
                             (scan |> add before before |> setMode InComment) |> trimRight
 
                         else
-                            scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match))
+                            scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match) |> addUnclosed "/*")
 
                     else if token.match == "'" || token.match == "\"" then
                         if not (before |> String.contains " #") && (next |> closesString token.match) then
@@ -182,8 +184,12 @@ scanText tokenRegex delimiter next text scan =
                         else
                             scanText tokenRegex delimiter next after ({ scan | orphanQuote = True } |> add (before ++ token.match) (before ++ token.match))
 
-                    else if (token.match |> String.startsWith "$") && not (delimiter |> String.contains "$") && ((after |> String.contains token.match) || (next |> List.any (.text >> String.contains token.match))) then
-                        scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ "''") |> setMode (InDollar token.match))
+                    else if (token.match |> String.startsWith "$") && not (delimiter |> String.contains "$") then
+                        if (after |> String.contains token.match) || (not (scan.unclosed |> Set.member token.match) && (next |> List.any (.text >> String.contains token.match))) then
+                            scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ "''") |> setMode (InDollar token.match))
+
+                        else
+                            scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match) |> addUnclosed token.match)
 
                     else if [ "'", "\"", "`", "[" ] |> List.any (\quote -> token.match |> String.startsWith quote) then
                         scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ "''"))
@@ -234,6 +240,11 @@ setMode mode scan =
     { scan | mode = mode }
 
 
+addUnclosed : String -> Scan -> Scan
+addUnclosed mark scan =
+    { scan | unclosed = scan.unclosed |> Set.insert mark }
+
+
 trimRight : Scan -> Scan
 trimRight scan =
     { scan | text = scan.text |> String.trimRight, code = scan.code |> String.trimRight }
@@ -278,6 +289,25 @@ stringEnd quote text =
         |> Maybe.map (.match >> String.length)
 
 
+{-| Stop at the next COPY, as its end is not for the current one
+-}
+hasCopyEnd : List SourceLine -> Bool
+hasCopyEnd lines =
+    case lines of
+        [] ->
+            False
+
+        line :: next ->
+            if isCopyEnd line then
+                True
+
+            else if Regex.contains copyRegex line.text then
+                False
+
+            else
+                hasCopyEnd next
+
+
 isCopyEnd : SourceLine -> Bool
 isCopyEnd line =
     String.trim line.text == "\\."
@@ -289,8 +319,9 @@ isCopyEnd line =
 
 type alias Group =
     { lines : List SourceLine -- in reverse order
-    , routine : Bool
-    , depth : Int -- nested BEGIN and CASE, only for routines
+    , routine : Bool -- CREATE FUNCTION, PROCEDURE, TRIGGER...
+    , block : Bool -- BEGIN ... END outside of a routine
+    , depth : Int -- nested BEGIN and CASE, only for routines and blocks
     , gap : Bool
     }
 
@@ -319,7 +350,7 @@ groupLine element ( group, statements ) =
                     ( group, statements )
 
                 else
-                    ( { emptyGroup | routine = (line.code |> isRoutine) || (Regex.contains blockRegex line.code && nesting line.code > 0) }, statements ) |> addLine line
+                    ( { emptyGroup | routine = line.code |> isRoutine, block = Regex.contains blockRegex line.code && nesting line.code > 0 }, statements ) |> addLine line
 
             else if line |> startsStatement group then
                 ( group, statements ) |> endStatement |> groupLine element
@@ -333,7 +364,7 @@ addLine line ( group, statements ) =
     let
         depth : Int
         depth =
-            if group.routine then
+            if group.routine || group.block then
                 max 0 (group.depth + nesting line.code)
 
             else
@@ -378,7 +409,7 @@ endStatement ( group, statements ) =
 
 emptyGroup : Group
 emptyGroup =
-    { lines = [], routine = False, depth = 0, gap = False }
+    { lines = [], routine = False, block = False, depth = 0, gap = False }
 
 
 {-| Should the line start a new statement when the current one is not ended?
@@ -452,22 +483,22 @@ regexI regex =
 -}
 tokens : String -> Regex
 tokens string =
-    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|[,;]\\s*#\\s.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_\\u0080-\\uffff]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
+    regexI (string ++ "|'|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|[,;]\\s*#\\s.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_\\u0080-\\uffff]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
 
 
 standardTokenRegex : Regex
 standardTokenRegex =
-    tokens "'[^']*(?:''[^']*)*'(?!')"
+    tokens "'[^']*(?:''[^']*)*'(?!')|\"[^\"]*\""
 
 
 backslashTokenRegex : Regex
 backslashTokenRegex =
-    tokens "'[^'\\\\]*(?:(?:\\\\.|'')[^'\\\\]*)*'(?!')"
+    tokens "'[^'\\\\]*(?:(?:\\\\.|'')[^'\\\\]*)*'(?!')|\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\""
 
 
 escapedQuoteRegex : Regex
 escapedQuoteRegex =
-    regexI "\\\\'(?![\\s;,):|\\]]|$)"
+    regexI "\\\\'(?![\\s;,):|\\]]|$)|\\\\\"(?!\\s*(?:[;,):|\\]]|$))"
 
 
 standardStringEndRegex : Regex
@@ -482,7 +513,8 @@ backslashStringEndRegex =
 
 doubleQuoteEndRegex : Regex
 doubleQuoteEndRegex =
-    regexI "^[^\"]*(?:\"\"[^\"]*)*\"(?=[\\s;,)]|$)"
+    -- only MySQL has strings in double quotes on several lines, and a backslash is an escape there
+    regexI "^[^\"\\\\]*(?:(?:\\\\.|\"\")[^\"\\\\]*)*\"(?=[\\s;,)]|$)"
 
 
 psqlCommandRegex : Regex

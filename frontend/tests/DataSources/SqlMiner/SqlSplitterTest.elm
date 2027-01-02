@@ -122,6 +122,15 @@ suite =
             , testSplit "trailing # comments"
                 [ "CREATE TABLE users (", "  id int, # it's the id", "  name text DEFAULT 'a; # b'", ");", "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1; # begin the loop", "END; # end", "CREATE TABLE posts (id int);" ]
                 [ [ "CREATE TABLE users (", "id int,", "name text DEFAULT 'a; # b'", ");" ], [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;", "END;" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "backslash escapes in double quotes"
+                [ "INSERT INTO products VALUES (1, \"15\\\" screen\");", "CREATE TABLE posts (id int);", "INSERT INTO products VALUES (2, \" 10 cm\");", "CREATE TABLE tags (id int);" ]
+                [ [ "INSERT INTO products VALUES (1, \"15\\\" screen\");" ], [ "CREATE TABLE posts (id int);" ], [ "INSERT INTO products VALUES (2, \" 10 cm\");" ], [ "CREATE TABLE tags (id int);" ] ]
+            , testSplit "backslash escapes in double quotes on several lines"
+                [ "INSERT INTO products VALUES (1, \"15\\\" screen", "a 17\\\" screen; \\\"b\\\";", "black\", \"x\");", "CREATE TABLE posts (id int);", "INSERT INTO products VALUES (2, \" a", "b\");", "CREATE TABLE tags (id int);" ]
+                [ [ "INSERT INTO products VALUES (1, \"15\\\" screen", "a 17\\\" screen; \\\"b\\\";", "black\", \"x\");" ], [ "CREATE TABLE posts (id int);" ], [ "INSERT INTO products VALUES (2, \" a", "b\");" ], [ "CREATE TABLE tags (id int);" ] ]
+            , testSplit "paths in double quotes"
+                [ "INSERT INTO files VALUES (\"C:\\\", \"a -- b\"); -- c", "INSERT INTO files VALUES (1, \"C:\\\");", "CREATE TABLE posts (id int);" ]
+                [ [ "INSERT INTO files VALUES (\"C:\\\", \"a -- b\");" ], [ "INSERT INTO files VALUES (1, \"C:\\\");" ], [ "CREATE TABLE posts (id int);" ] ]
             , testSplit "quote in a trailing # comment"
                 [ "CREATE TABLE users (", "  id int # it's the id", ");", "INSERT INTO users VALUES (1);", "CREATE TABLE posts (name text DEFAULT ' ');" ]
                 [ [ "CREATE TABLE users (", "id int # it's the id", ");" ], [ "INSERT INTO users VALUES (1);" ], [ "CREATE TABLE posts (name text DEFAULT ' ');" ] ]
@@ -176,6 +185,12 @@ suite =
             , testSplit "anonymous block"
                 [ "BEGIN", "  CASE a WHEN 1 THEN", "    SELECT 1;", "  END CASE;", "  SELECT 2;", "END;", "CREATE TABLE users (id int);" ]
                 [ [ "BEGIN", "CASE a WHEN 1 THEN", "SELECT 1;", "END CASE;", "SELECT 2;", "END;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "tables inside a block"
+                [ "BEGIN TRY", "  BEGIN TRANSACTION;", "", "  CREATE TABLE users (id int);", "", "  CREATE TABLE posts (id int);", "", "  COMMIT TRANSACTION;", "END TRY" ]
+                [ [ "BEGIN TRY", "BEGIN TRANSACTION;" ], [ "CREATE TABLE users (id int);" ], [ "CREATE TABLE posts (id int);" ], [ "COMMIT TRANSACTION;" ], [ "END TRY;" ] ]
+            , testSplit "tables inside a block without semicolon or blank line"
+                [ "BEGIN", "  CREATE TABLE users (id int);", "  CREATE TABLE posts (id int);", "  ALTER TABLE posts DROP COLUMN id;", "END" ]
+                [ [ "BEGIN;" ], [ "CREATE TABLE users (id int);" ], [ "CREATE TABLE posts (id int);" ], [ "ALTER TABLE posts DROP COLUMN id;" ], [ "END;" ] ]
             , testSplit "unclosed dollar quotes"
                 [ "CREATE FUNCTION f() AS $$ SELECT 1;", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE FUNCTION f() AS $$ SELECT 1;" ], [ "CREATE TABLE users (id int);" ] ]
@@ -193,6 +208,9 @@ suite =
             , testSplit "COPY without end"
                 [ "COPY users (id) FROM stdin;", "CREATE TABLE posts (id int);" ]
                 [ [ "COPY users (id) FROM stdin;" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "COPY without end before a complete one"
+                [ "COPY users (id) FROM stdin;", "CREATE TABLE posts (id int);", "COPY posts (id) FROM stdin;", "1", "\\.", "CREATE TABLE tags (id int);" ]
+                [ [ "COPY users (id) FROM stdin;" ], [ "CREATE TABLE posts (id int);" ], [ "COPY posts (id) FROM stdin;" ], [ "CREATE TABLE tags (id int);" ] ]
             , testSplit "COPY data"
                 [ "COPY users (id, name) FROM stdin;", "1\tit's", "2\tCREATE TABLE a;", "\\.", "", "CREATE TABLE posts (id int);" ]
                 [ [ "COPY users (id, name) FROM stdin;" ], [ "CREATE TABLE posts (id int);" ] ]

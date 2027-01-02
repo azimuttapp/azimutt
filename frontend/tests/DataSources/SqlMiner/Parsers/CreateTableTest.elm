@@ -135,7 +135,7 @@ suite =
                 { parsedColumn | name = "id", kind = "int", nullable = False, default = Just "GENERATED ALWAYS AS IDENTITY", primaryKey = Just "" }
             , testSql ( parseCreateTableColumn, "with identity and unique" )
                 "id int GENERATED ALWAYS AS IDENTITY (START WITH 1) UNIQUE"
-                { parsedColumn | name = "id", kind = "int", default = Just "GENERATED ALWAYS AS IDENTITY (START WITH 1)", unique = Just "UNIQUE" }
+                { parsedColumn | name = "id", kind = "int", default = Just "GENERATED ALWAYS AS IDENTITY", unique = Just "UNIQUE" }
             , testSql ( parseCreateTableColumn, "with infinite default" )
                 "position NUMERIC DEFAULT 1e999"
                 { parsedColumn | name = "position", kind = "NUMERIC", default = Just "1e999" }

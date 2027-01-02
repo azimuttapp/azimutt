@@ -1,6 +1,6 @@
 module DataSources.SqlMiner.Parsers.AlterTable exposing (CheckInner, ColumnUpdate(..), ForeignKeyInner, PrimaryKeyInner, SqlUser, TableConstraint(..), TableUpdate(..), UniqueInner, parseAlterTable, parseAlterTableAddConstraint, parseAlterTableAddConstraintForeignKey, parseAlterTableColumnDefault)
 
-import DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnValue, buildConstraintName, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, parseIndexDefinition, sqlTriggers)
+import DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnValue, buildConstraintName, buildGenerated, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, parseIndexDefinition, sqlTriggers)
 import DataSources.SqlMiner.Utils.Types exposing (ParseError, RawSql, SqlColumnName, SqlColumnValue, SqlConstraintName, SqlForeignKeyRef, SqlPredicate, SqlSchemaName, SqlStatement, SqlTableName)
 import Libs.List as List
 import Libs.Maybe as Maybe
@@ -207,7 +207,7 @@ parseAlterTableAlterColumn command =
     case command |> Regex.matches "^ALTER\\s+COLUMN\\s+(?<column>\"[^\"]+\"|`[^`]+`|\\[[^\\]]+]|\\S+)\\s+ADD\\s+(?<generated>GENERATED\\s+(?:ALWAYS|BY\\s+DEFAULT)\\s+AS\\s+IDENTITY(?:\\s*\\([^)]*\\))?)\\s*$" of
         (Just column) :: (Just generated) :: [] ->
             -- same default as in CREATE TABLE
-            Ok (ColumnDefault (buildColumnName column) generated)
+            Ok (ColumnDefault (buildColumnName column) (buildGenerated generated))
 
         _ ->
             parseAlterTableAlterColumnSet command

@@ -2,7 +2,7 @@ module DataSources.SqlMiner.Parsers.CreateTable exposing (ParsedCheck, ParsedCol
 
 import DataSources.Helpers exposing (defaultUniqueName)
 import DataSources.SqlMiner.Parsers.AlterTable as AlterTable exposing (TableConstraint, parseAlterTableAddConstraint)
-import DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnType, buildComment, buildConstraintName, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, commaSplit, sqlTriggers)
+import DataSources.SqlMiner.Utils.Helpers exposing (buildColumnName, buildColumnType, buildComment, buildConstraintName, buildGenerated, buildRawSql, buildSchemaName, buildSqlLine, buildTableName, commaSplit, sqlTriggers)
 import DataSources.SqlMiner.Utils.Types exposing (ParseError, RawSql, SqlColumnName, SqlColumnType, SqlColumnValue, SqlComment, SqlConstraintName, SqlForeignKeyRef, SqlPredicate, SqlSchemaName, SqlStatement, SqlTableName)
 import Libs.List as List
 import Libs.Maybe as Maybe
@@ -157,7 +157,7 @@ parseCreateTableColumn sql =
                         { name = name |> buildColumnName
                         , kind = kind |> buildColumnType
                         , nullable = nullable == Nothing && nullable2 == Nothing && nullable3 == Nothing && nullable4 == Nothing && nullableConstraint
-                        , default = default1 |> Maybe.orElse default2 |> Maybe.orElse (maybeGenerated |> Maybe.map String.trim)
+                        , default = default1 |> Maybe.orElse default2 |> Maybe.orElse (maybeGenerated |> Maybe.map buildGenerated)
                         , primaryKey = primaryKey
                         , foreignKey = foreignKey
                         , unique = maybeUnique |> Maybe.orElse maybeUnique2 |> Maybe.map String.trim

@@ -94,7 +94,7 @@ suite =
                 (IgnoredCommand "enable row level security")
             , testStatement ( parseAlterTable, "add generated identity" )
                 "ALTER TABLE public.users ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME public.users_id_seq START WITH 1 CACHE 1 );"
-                (AlterColumn (Just "public") "users" (ColumnDefault "id" "GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME public.users_id_seq START WITH 1 CACHE 1 )"))
+                (AlterColumn (Just "public") "users" (ColumnDefault "id" "GENERATED ALWAYS AS IDENTITY"))
             , testStatement ( parseAlterTable, "default with add generated" )
                 "ALTER TABLE users ALTER COLUMN note SET DEFAULT 'please ADD GENERATED here';"
                 (AlterColumn Nothing "users" (ColumnDefault "note" "'please ADD GENERATED here'"))
