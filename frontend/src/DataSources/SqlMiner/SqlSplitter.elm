@@ -24,7 +24,7 @@ type Element
 
 type alias CodeLine =
     { line : SourceLine -- without comments
-    , code : String -- also without string contents
+    , code : String -- also without the content of strings and quoted names
     , quoted : Bool -- starts inside a string or a function body
     , end : End
     }
@@ -183,7 +183,7 @@ scanText tokenRegex delimiter next text scan =
                     else if (token.match |> String.startsWith "$") && not (delimiter |> String.contains "$") && ((after |> String.contains token.match) || (next |> List.any (.text >> String.contains token.match))) then
                         scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ "''") |> setMode (InDollar token.match))
 
-                    else if token.match |> String.startsWith "'" then
+                    else if [ "'", "\"", "`", "[" ] |> List.any (\quote -> token.match |> String.startsWith quote) then
                         scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ "''"))
 
                     else
@@ -443,7 +443,7 @@ regexI regex =
 -}
 tokens : String -> Regex
 tokens string =
-    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
+    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_\\u0080-\\uffff]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
 
 
 standardTokenRegex : Regex

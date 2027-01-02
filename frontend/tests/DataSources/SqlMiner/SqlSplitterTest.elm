@@ -92,6 +92,12 @@ suite =
             , testSplit "body with a create statement"
                 [ "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1;", "", "  CREATE TEMPORARY TABLE tmp (id int);", "END;", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;", "CREATE TEMPORARY TABLE tmp (id int);", "END;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "keywords inside strings and identifiers"
+                [ "CREATE PROCEDURE p()", "BEGIN", "  SELECT \"x BEGIN x\", 'a CASE b', `begin it`;", "END;", "CREATE TABLE users (id int);" ]
+                [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT \"x BEGIN x\", 'a CASE b', `begin it`;", "END;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "dollars inside identifiers"
+                [ "CREATE TABLE a$tag$ (id int);", "CREATE TABLE é$tag$ (id int);", "CREATE TABLE users (id int);", "COMMENT ON TABLE é$tag$ IS 'a';" ]
+                [ [ "CREATE TABLE a$tag$ (id int);" ], [ "CREATE TABLE é$tag$ (id int);" ], [ "CREATE TABLE users (id int);" ], [ "COMMENT ON TABLE é$tag$ IS 'a';" ] ]
             , testSplit "body without end"
                 [ "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1;", "", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;" ], [ "CREATE TABLE users (id int);" ] ]
