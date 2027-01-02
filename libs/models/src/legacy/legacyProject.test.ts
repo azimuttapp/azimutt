@@ -238,6 +238,14 @@ describe('legacyProject', () => {
             const res: LegacyOrganization = LegacyOrganization.parse(valid)
             expect(res).toEqual(valid)
         })
+        test('zod logo', () => {
+            // the logo is only used as an image source, so it can also be a relative path
+            const logos = ['https://example.com/logo.png', '/images/logo.png', 'images/logo.png', '']
+            logos.forEach(logo => {
+                const valid: LegacyProject = {...project, organization: {...organization, logo}}
+                expect(LegacyProject.safeParse(valid)).toEqual({success: true, data: valid})
+            })
+        })
         test('zod invalid', () => {
             const {slug, ...invalid} = organization
             const res = LegacyOrganization.safeParse(invalid)
