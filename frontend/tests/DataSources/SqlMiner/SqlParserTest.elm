@@ -1,7 +1,7 @@
 module DataSources.SqlMiner.SqlParserTest exposing (..)
 
 import DataSources.SqlMiner.Parsers.AlterTable exposing (TableConstraint(..), TableUpdate(..))
-import DataSources.SqlMiner.SqlParser exposing (Command(..), buildStatements, hasKeyword, parseCommand, splitLines)
+import DataSources.SqlMiner.SqlParser exposing (Command(..), buildStatements, parse, parseCommand, splitLines)
 import DataSources.SqlMiner.TestHelpers.Tests exposing (parsedColumn, parsedTable, testStatement)
 import Expect
 import Libs.Nel as Nel exposing (Nel)
@@ -187,6 +187,33 @@ suite =
                       AS $$ BEGIN RETURN '{}'::json; END; $$;"""
                 ]
             ]
+        , describe "parse"
+            [ test "comments in a table"
+                (\_ ->
+                    """CREATE TABLE posts (
+                         status text CHECK (status IN (
+                           'draft', -- it's new, 'not' ready
+                           'done' -- 'published', 'archived'
+                         )),
+
+                         -- relations
+                         author int REFERENCES users(id) -- ex: 1, 2
+                         -- reviewer int,
+                       );"""
+                        |> parse
+                        |> Expect.equal
+                            ( []
+                            , [ CreateTable
+                                    { parsedTable
+                                        | table = "posts"
+                                        , columns =
+                                            Nel { parsedColumn | name = "status", kind = "text", check = Just "status IN ( 'draft', 'done' )" }
+                                                [ { parsedColumn | name = "author", kind = "int", foreignKey = Just ( Nothing, { schema = Nothing, table = "users", column = Just "id" } ) } ]
+                                    }
+                              ]
+                            )
+                )
+            ]
         , describe "parseCommand"
             [ testStatement ( parseCommand, "parse create table" )
                 "CREATE TABLE aaa.bbb (ccc int);"
@@ -209,17 +236,6 @@ suite =
             , testStatement ( parseCommand, "ignore GO" )
                 "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;"
                 (Ignored (Nel { index = 0, text = "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;" } []))
-            ]
-        , describe "hasKeyword"
-            [ test "keyword" (\_ -> "  END" |> hasKeyword "END" |> Expect.equal True)
-            , test "lowercase at the end" (\_ -> "  end;" |> hasKeyword "END" |> Expect.equal True)
-            , test "column name" (\_ -> "  `end` timestamp," |> hasKeyword "END" |> Expect.equal False)
-            , test "inside column name" (\_ -> "  pending bool," |> hasKeyword "END" |> Expect.equal False)
-            , test "start column name" (\_ -> "  end_at timestamp," |> hasKeyword "END" |> Expect.equal False)
-            , test "with numbers" (\_ -> "CREATE TABLE 0end1 (" |> hasKeyword "END" |> Expect.equal False)
-            , test "inside name" (\_ -> "CREATE TABLE job_end (" |> hasKeyword "END" |> Expect.equal False)
-            , test "inside string" (\_ -> "COMMENT ON COLUMN public.t1.c1 IS 'Item end date'" |> hasKeyword "END" |> Expect.equal False)
-            , test "$$ separator" (\_ -> "$$;" |> hasKeyword "\\$\\$;" |> Expect.equal True)
             ]
         ]
 
