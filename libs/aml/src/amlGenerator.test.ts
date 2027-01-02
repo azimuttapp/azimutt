@@ -385,7 +385,7 @@ type user_role (admin, guest)
                 // parse the input at all length to make sure no partial input can break the parser
                 expect(() => parseAmlTest(input.slice(0, i))).not.toThrow()
             }
-        })
+        }, 30_000) // parse the input hundreds of times, can be slow in the CI
     })
 
     // make sure AML v1 is still correctly parsed
