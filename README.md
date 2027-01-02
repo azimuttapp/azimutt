@@ -130,8 +130,8 @@ For local development you will need to set up the environment:
 - install [PostgreSQL](https://www.postgresql.org/download), create a user `postgres` with password `postgres` and a database `azimutt_dev` (see `DATABASE_URL` in `.env` later)
 - install [pre-commit](https://pre-commit.com) and run `pre-commit install` before committing
 - copy `.env.example` to `.env` and adapt values
-- source your environment and install dependencies: `source .env && npm run setup`
-- you can now start the Azimutt server: `source .env && npm start`
+- source your environment and install dependencies: `set -a && source .env && set +a && npm run setup` (`set -a` exports the variables)
+- you can now start the Azimutt server: `set -a && source .env && set +a && npm start`
 - and finally navigate to [localhost:4000](http://localhost:4000) 🎉
 - you can login with `admin@azimutt.app` email & `admin` password
 

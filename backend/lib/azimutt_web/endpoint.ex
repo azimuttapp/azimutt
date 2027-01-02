@@ -63,6 +63,13 @@ defmodule AzimuttWeb.Endpoint do
   if System.get_env("SENTRY") == "true", do: plug(Sentry.PlugContext)
   plug Plug.MethodOverride
   plug Plug.Head
-  plug Plug.Session, @session_options
+  plug :session
   plug AzimuttWeb.Router
+
+  # options depend on PHX_SCHEME, known only at runtime in the Docker image (`plug Plug.Session, opts` reads them at compile time)
+  defp session(conn, _opts), do: Plug.Session.call(conn, Plug.Session.init(session_options(Azimutt.config(:scheme))))
+
+  # browsers ignore `secure` cookies over http, and `SameSite=None` ones if they are not `secure`
+  defp session_options("http"), do: Keyword.merge(@session_options, same_site: "Lax", secure: false)
+  defp session_options(_), do: @session_options
 end
