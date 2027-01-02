@@ -4,6 +4,9 @@ on:
   pull_request:
     types: [ready_for_review]
 
+permissions:
+  contents: read
+
 jobs:
   build_docker:
     name: "⚒️ Build docker image"

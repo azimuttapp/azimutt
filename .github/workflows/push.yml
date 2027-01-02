@@ -7,10 +7,15 @@ on:
   pull_request:
     types: [open]
 
+permissions:
+  contents: read
+
 jobs:
   cancel:
     name: "❌ Cancel Previous Runs"
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - uses: styfle/cancel-workflow-action@0.10.0
         with:

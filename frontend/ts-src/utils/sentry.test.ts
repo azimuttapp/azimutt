@@ -9,7 +9,7 @@ describe('sentry', () => {
     })
     test('remove database credentials', () => {
         expect(removeSecrets("Can't connect to postgres://user:pass@host:5432/db")).toEqual("Can't connect to postgres://***@host:5432/db")
-        expect(removeSecrets('postgres%3A%2F%2Fuser%3Apass%40host%2Fdb')).toEqual('postgres%3A%2F%2F***%40host%2Fdb'.replace('%40', '@'))
+        expect(removeSecrets('postgres%3A%2F%2Fuser%3Apass%40host%2Fdb')).toEqual('postgres%3A%2F%2F***@host%2Fdb')
     })
     test('clean events at any depth', () => {
         const event: any = {
