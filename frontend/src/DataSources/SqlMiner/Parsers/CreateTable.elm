@@ -128,8 +128,8 @@ extractBody rest =
 
 parseCreateTableColumn : RawSql -> Result ParseError ParsedColumn
 parseCreateTableColumn sql =
-    case sql |> Regex.matches "^(?<name>[^ ]+)\\s+(?<type>.*?)(?:\\s+COLLATE [^ ]+)?(?:\\s+DEFAULT\\s+(?<default1>.*?))?( PRIMARY KEY)?(?<nullable>\\s+NOT NULL)?(?:\\s+COLLATE [^ ]+)?(?:\\s+DEFAULT\\s+(?<default2>.*?))?(?:\\s+CONSTRAINT\\s+(?<constraint>.*))?(?:\\s+(?<reference>REFERENCES\\s+.*?))?(?<nullable2>\\s+NOT NULL)?(?: AUTO_INCREMENT)?( PRIMARY KEY)?( UNIQUE)?(?: CHECK ?\\((?<check>.*?)\\))?( GENERATED .*?)?( PRIMARY KEY)?(?:\\s+COMMENT '(?<comment>(?:[^']|'')+)')?(?:\\s+COMMENT \"(?<comment2>(?:[^\"]|\"\")+)\")?$" of
-        (Just name) :: (Just kind) :: default1 :: maybePrimary :: nullable :: default2 :: maybeConstraints :: maybeReference :: nullable2 :: maybePrimary2 :: maybeUnique :: maybeCheck :: maybeGenerated :: maybePrimary3 :: maybeComment :: maybeComment2 :: [] ->
+    case sql |> Regex.matches "^(?<name>[^ ]+)\\s+(?<type>.*?)(?:\\s+COLLATE [^ ]+)?(?:\\s+DEFAULT\\s+(?<default1>.*?))?( PRIMARY KEY)?(?<nullable>\\s+NOT NULL)?(?:\\s+COLLATE [^ ]+)?(?:\\s+DEFAULT\\s+(?<default2>.*?))?(?:\\s+CONSTRAINT\\s+(?<constraint>.*))?(?:\\s+(?<reference>REFERENCES\\s+.*?))?(?<nullable2>\\s+NOT NULL)?(?: AUTO_INCREMENT)?( PRIMARY KEY)?( UNIQUE)?(?: CHECK ?\\((?<check>.*?)\\))?( GENERATED .*?)?(?<nullable3>\\s+NOT NULL)?( PRIMARY KEY)?( UNIQUE)?(?<nullable4>\\s+NOT NULL)?(?:\\s+COMMENT '(?<comment>(?:[^']|'')+)')?(?:\\s+COMMENT \"(?<comment2>(?:[^\"]|\"\")+)\")?$" of
+        (Just name) :: (Just kind) :: default1 :: maybePrimary :: nullable :: default2 :: maybeConstraints :: maybeReference :: nullable2 :: maybePrimary2 :: maybeUnique :: maybeCheck :: maybeGenerated :: nullable3 :: maybePrimary3 :: maybeUnique2 :: nullable4 :: maybeComment :: maybeComment2 :: [] ->
             maybeConstraints
                 |> Maybe.mapOrElse (Regex.split (Regex.asRegexI " *constraint *")) []
                 |> (\constraints -> constraints ++ List.filterMap identity [ maybeReference, maybePrimary |> Maybe.orElse maybePrimary2 |> Maybe.orElse maybePrimary3 ])
@@ -153,14 +153,14 @@ parseCreateTableColumn sql =
                     )
                     (Ok ( Nothing, Nothing, True ))
                 |> Result.map
-                    (\( primaryKey, foreignKey, nullable3 ) ->
+                    (\( primaryKey, foreignKey, nullableConstraint ) ->
                         { name = name |> buildColumnName
                         , kind = kind |> buildColumnType
-                        , nullable = nullable == Nothing && nullable2 == Nothing && nullable3
+                        , nullable = nullable == Nothing && nullable2 == Nothing && nullable3 == Nothing && nullable4 == Nothing && nullableConstraint
                         , default = default1 |> Maybe.orElse default2 |> Maybe.orElse (maybeGenerated |> Maybe.map String.trim)
                         , primaryKey = primaryKey
                         , foreignKey = foreignKey
-                        , unique = maybeUnique |> Maybe.map String.trim
+                        , unique = maybeUnique |> Maybe.orElse maybeUnique2 |> Maybe.map String.trim
                         , check = maybeCheck
                         , comment = maybeComment |> Maybe.orElse maybeComment2 |> Maybe.map buildComment
                         }

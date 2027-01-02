@@ -224,6 +224,9 @@ suite =
             , testStatement ( parseCommand, "parse table comment" )
                 "COMMENT ON TABLE public.table1 IS 'A comment';"
                 (TableComment { schema = Just "public", table = "table1", comment = "A comment" })
+            , testStatement ( parseCommand, "parse materialized view comment" )
+                "COMMENT ON MATERIALIZED VIEW public.view1 IS 'A comment';"
+                (TableComment { schema = Just "public", table = "view1", comment = "A comment" })
             , testStatement ( parseCommand, "parse column comment" )
                 "COMMENT ON COLUMN public.table1.col IS 'A comment';"
                 (ColumnComment { schema = Just "public", table = "table1", column = "col", comment = "A comment" })

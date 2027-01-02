@@ -75,9 +75,6 @@ parseAlterTable statement =
             else if command |> Regex.matchI "^ADD\\s+FOREIGN\\s+KEY( |$)" then
                 command |> String.dropLeft 4 |> parseAlterTableAddConstraintForeignKey |> Result.map (ParsedForeignKey Nothing) |> Result.map (AddTableConstraint schemaName tableName)
 
-            else if command |> Regex.matchI "^ALTER\\s+COLUMN\\s+(?:\"[^\"]+\"|`[^`]+`|\\[[^\\]]+]|\\S+)\\s+ADD\\s+GENERATED\\s+(?:ALWAYS|BY\\s+DEFAULT)\\s+AS\\s+IDENTITY(?:\\s*\\([^)]*\\))?\\s*$" then
-                Ok (IgnoredCommand command)
-
             else if command |> Regex.matchI "^ALTER\\s+COLUMN( |$)" then
                 parseAlterTableAlterColumn command |> Result.map (AlterColumn schemaName tableName)
 
@@ -207,6 +204,17 @@ parseAlterTableAddConstraintCheck constraint =
 
 parseAlterTableAlterColumn : RawSql -> Result (List ParseError) ColumnUpdate
 parseAlterTableAlterColumn command =
+    case command |> Regex.matches "^ALTER\\s+COLUMN\\s+(?<column>\"[^\"]+\"|`[^`]+`|\\[[^\\]]+]|\\S+)\\s+ADD\\s+(?<generated>GENERATED\\s+(?:ALWAYS|BY\\s+DEFAULT)\\s+AS\\s+IDENTITY(?:\\s*\\([^)]*\\))?)\\s*$" of
+        (Just column) :: (Just generated) :: [] ->
+            -- same default as in CREATE TABLE
+            Ok (ColumnDefault (buildColumnName column) generated)
+
+        _ ->
+            parseAlterTableAlterColumnSet command
+
+
+parseAlterTableAlterColumnSet : RawSql -> Result (List ParseError) ColumnUpdate
+parseAlterTableAlterColumnSet command =
     case command |> Regex.matches "^ALTER\\s+COLUMN\\s+(?<column>[^ .]+)\\s+SET\\s+(?<property>.+)$" of
         (Just column) :: (Just property) :: [] ->
             if property |> Regex.matchI "^DEFAULT" then

@@ -24,8 +24,7 @@ type Element
 
 type alias CodeLine =
     { line : SourceLine -- without comments
-    , code : String -- also without the content of strings and quoted names
-    , quoted : Bool -- starts inside a string or a function body
+    , code : String -- same as the line, but with empty strings and quoted names
     , end : End
     }
 
@@ -82,33 +81,33 @@ readLines delimiter mode lines elements =
                             scan =
                                 scanLine delimiter next mode line.text
 
-                            quoted : Bool
-                            quoted =
-                                mode /= InCode && mode /= InComment
+                            addCode : String -> End -> List Element
+                            addCode text end =
+                                Code { line = { line | text = text }, code = scan.code, end = end } :: elements
                         in
                         if scan.text |> String.trim |> String.isEmpty then
-                            readLines delimiter scan.mode next (quoted |> cond elements (Gap :: elements))
+                            readLines delimiter scan.mode next (Gap :: elements)
 
-                        else if not quoted && Regex.contains batchRegex scan.code then
+                        else if Regex.contains batchRegex scan.code then
                             readLines delimiter scan.mode next (Separator :: elements)
 
-                        else if not quoted && Regex.contains copyRegex scan.code && List.any isCopyEnd next then
-                            readLines delimiter InCopy next (Code { line = { line | text = scan.text }, code = scan.code, quoted = quoted, end = Semicolon } :: elements)
+                        else if Regex.contains copyRegex scan.code && List.any isCopyEnd next then
+                            readLines delimiter InCopy next (addCode scan.text Semicolon)
 
-                        else if scan.mode == InCode && (scan.code |> String.endsWith delimiter) then
-                            if delimiter == ";" then
-                                readLines delimiter scan.mode next (Code { line = { line | text = scan.text }, code = scan.code, quoted = quoted, end = Semicolon } :: elements)
+                        else if delimiter /= ";" && (scan.code |> String.endsWith delimiter) then
+                            case scan.text |> String.dropRight (String.length delimiter) |> String.trimRight of
+                                "" ->
+                                    readLines delimiter scan.mode next (Separator :: elements)
 
-                            else
-                                case scan.text |> String.dropRight (String.length delimiter) |> String.trimRight of
-                                    "" ->
-                                        readLines delimiter scan.mode next (Separator :: elements)
+                                text ->
+                                    readLines delimiter scan.mode next (addCode text CustomDelimiter)
 
-                                    text ->
-                                        readLines delimiter scan.mode next (Code { line = { line | text = text }, code = scan.code, quoted = quoted, end = CustomDelimiter } :: elements)
+                        else if scan.code |> String.endsWith ";" then
+                            -- also with a custom delimiter, in case it is never reset
+                            readLines delimiter scan.mode next (addCode scan.text Semicolon)
 
                         else
-                            readLines delimiter scan.mode next (Code { line = { line | text = scan.text }, code = scan.code, quoted = quoted, end = NoEnd } :: elements)
+                            readLines delimiter scan.mode next (addCode scan.text NoEnd)
 
 
 {-| A quote can be escaped with a backslash (`'it\'s'`) but a string can also end with one (`'C:\'`), depending on the database.
@@ -163,6 +162,9 @@ scanText tokenRegex delimiter next text scan =
                     if comment |> String.startsWith "--" then
                         (scan |> add before before) |> trimRight
 
+                    else if (comment |> String.startsWith ",") || (comment |> String.startsWith ";") then
+                        scan |> add (before ++ String.left 1 comment) (before ++ String.left 1 comment)
+
                     else if comment |> String.startsWith "/*" then
                         if String.length comment >= 4 && (comment |> String.trimRight |> String.endsWith "*/") then
                             scanText tokenRegex delimiter next after (scan |> add (before ++ " ") (before ++ " "))
@@ -174,7 +176,7 @@ scanText tokenRegex delimiter next text scan =
                             scanText tokenRegex delimiter next after (scan |> add (before ++ token.match) (before ++ token.match))
 
                     else if token.match == "'" || token.match == "\"" then
-                        if next |> closesString token.match then
+                        if not (before |> String.contains " #") && (next |> closesString token.match) then
                             { scan | text = scan.text ++ text, code = scan.code ++ before ++ "''", mode = InString token.match, orphanQuote = True }
 
                         else
@@ -192,10 +194,10 @@ scanText tokenRegex delimiter next text scan =
         InString quote ->
             case text |> stringEnd quote of
                 Just end ->
-                    scanText tokenRegex delimiter next (text |> String.dropLeft end) (scan |> add (text |> String.left end) "" |> setMode InCode)
+                    scanText tokenRegex delimiter next (text |> String.dropLeft end) (scan |> add (text |> String.left end) "''" |> setMode InCode)
 
                 Nothing ->
-                    scan |> add text ""
+                    scan |> add text "''"
 
         InDollar tag ->
             case text |> String.indexes tag of
@@ -205,10 +207,10 @@ scanText tokenRegex delimiter next text scan =
                         end =
                             index + String.length tag
                     in
-                    scanText tokenRegex delimiter next (text |> String.dropLeft end) (scan |> add (text |> String.left end) "" |> setMode InCode)
+                    scanText tokenRegex delimiter next (text |> String.dropLeft end) (scan |> add (text |> String.left end) "''" |> setMode InCode)
 
                 [] ->
-                    scan |> add text ""
+                    scan |> add text "''"
 
         InComment ->
             case text |> String.indexes "*/" of
@@ -317,7 +319,7 @@ groupLine element ( group, statements ) =
                     ( group, statements )
 
                 else
-                    ( { emptyGroup | routine = (line.code |> isRoutine) || Regex.contains blockRegex line.code }, statements ) |> addLine line
+                    ( { emptyGroup | routine = (line.code |> isRoutine) || (Regex.contains blockRegex line.code && nesting line.code > 0) }, statements ) |> addLine line
 
             else if line |> startsStatement group then
                 ( group, statements ) |> endStatement |> groupLine element
@@ -383,12 +385,17 @@ emptyGroup =
 -}
 startsStatement : Group -> CodeLine -> Bool
 startsStatement group line =
-    if line.quoted then
-        False
-
-    else if group.routine then
+    let
+        previous : String
+        previous =
+            group.lines |> List.head |> Maybe.map .text |> Maybe.withDefault ""
+    in
+    if group.routine then
         -- in case the end is not found, indented lines are more likely in the body
         group.gap && not (line.code |> String.startsWith " ") && not (line.code |> String.startsWith "\t") && Regex.contains definitionStartRegex line.code
+
+    else if (previous |> String.endsWith ",") || (previous |> String.endsWith "(") then
+        group.gap && Regex.contains tableStartRegex line.code
 
     else
         Regex.contains tableStartRegex line.code || (group.gap && (Regex.contains definitionStartRegex line.code || Regex.contains otherStartRegex line.code))
@@ -397,6 +404,8 @@ startsStatement group line =
 nesting : String -> Int
 nesting code =
     code
+        -- parameters can have any name, and a block is never inside parenthesis
+        |> Regex.replace parenthesisRegex (\_ -> "()")
         |> Regex.find nestingRegex
         |> List.map
             (\{ submatches } ->
@@ -439,11 +448,11 @@ regexI regex =
     Regex.fromStringWith { caseInsensitive = True, multiline = False } regex |> Maybe.withDefault Regex.never
 
 
-{-| strings (or orphan quotes), identifiers, comments and dollar quotes (but not identifiers with dollars like `sys$log`)
+{-| strings (or orphan quotes), identifiers, comments (`#` only after `,` or `;`, as it can be an operator) and dollar quotes (but not identifiers with dollars like `sys$log`)
 -}
 tokens : String -> Regex
 tokens string =
-    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_\\u0080-\\uffff]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
+    regexI (string ++ "|'|\"[^\"]*\"|\"|`[^`]*`|\\[[a-z_][^\\]\\['\"]*]|--.*$|[,;]\\s*#\\s.*$|\\s*/\\*.*?\\*/\\s*|/\\*|[a-z0-9_\\u0080-\\uffff]\\$[a-z0-9_$]*|\\$(?:[a-z_][a-z0-9_]*)?\\$")
 
 
 standardTokenRegex : Regex
@@ -483,7 +492,8 @@ psqlCommandRegex =
 
 delimiterRegex : Regex
 delimiterRegex =
-    regexI "^\\s*DELIMITER\\s+(\\S+)\\s*$"
+    -- only symbols, as it can also be a column: `delimiter text,`
+    regexI "^\\s*DELIMITER\\s+([;$/|@!#%&~^?*+:\\\\]+)\\s*$"
 
 
 copyRegex : Regex
@@ -494,7 +504,7 @@ copyRegex =
 batchRegex : Regex
 batchRegex =
     -- case sensitive to avoid column names
-    Regex.fromString "^\\s*(?:GO|USE)(?:\\s|;|$)" |> Maybe.withDefault Regex.never
+    Regex.fromString "^\\s*(?:(?:GO|USE)(?:\\s|;|$)|(?:go|/)\\s*;?$)" |> Maybe.withDefault Regex.never
 
 
 onlySemicolonsRegex : Regex
@@ -504,7 +514,7 @@ onlySemicolonsRegex =
 
 tableStartRegex : Regex
 tableStartRegex =
-    regexI "^\\s*(?:(?:CREATE|ALTER|DROP)\\s+TABLE|CREATE\\s+(?:OR\\s+REPLACE\\s+)?VIEW|COMMENT\\s+ON\\s+(?:TABLE|COLUMN))\\s"
+    regexI "^\\s*(?:CREATE\\s+(?:[A-Z]+\\s+){0,3}(?:TABLE|VIEW|INDEX|TYPE)|(?:ALTER|DROP)\\s+TABLE|COMMENT\\s+ON\\s+(?:TABLE|COLUMN))(?:\\s|$)"
 
 
 definitionStartRegex : Regex
@@ -524,7 +534,12 @@ routineRegex =
 
 blockRegex : Regex
 blockRegex =
-    regexI "^\\s*(?:BEGIN|DECLARE)(?![\\w$])"
+    regexI "^\\s*BEGIN(?![\\w$])"
+
+
+parenthesisRegex : Regex
+parenthesisRegex =
+    regexI "\\((?:[^()]|\\([^()]*\\))*\\)"
 
 
 nestingRegex : Regex

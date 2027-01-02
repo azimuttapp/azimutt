@@ -31,6 +31,12 @@ suite =
             , testSplit "full line comments"
                 [ "# comment", "-- comment", "/* comment */", "/* comment", "   it's */", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "comment opened after the end"
+                [ "CREATE TABLE users (id int); /* a", "b */", "SET a = 1;" ]
+                [ [ "CREATE TABLE users (id int);" ], [ "SET a = 1;" ] ]
+            , testSplit "unclosed comment"
+                [ "CREATE TABLE users (id int); /* a", "CREATE TABLE posts (id int);" ]
+                [ [ "CREATE TABLE users (id int); /* a;" ], [ "CREATE TABLE posts (id int);" ] ]
             , testSplit "MySQL conditional comments"
                 [ "/*!40101 SET NAMES utf8 */;", "/*!50003 CREATE*/ /*!50003 TRIGGER t BEGIN", "  SET a = 'b';", "END */;;", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE TABLE users (id int);" ] ]
@@ -45,9 +51,54 @@ suite =
             , testSplit "statement followed by a blank line"
                 [ "SET ANSI_NULLS ON", "", "CREATE TABLE users (id int);" ]
                 [ [ "SET ANSI_NULLS ON;" ], [ "CREATE TABLE users (id int);" ] ]
+            , describe "definitions without a blank line"
+                ([ "CREATE TABLE posts (id int);"
+                 , "create temporary table posts (id int);"
+                 , "CREATE VIEW v AS SELECT id FROM users;"
+                 , "CREATE OR REPLACE VIEW v AS SELECT id FROM users;"
+                 , "CREATE INDEX i ON users (id);"
+                 , "CREATE UNIQUE INDEX i ON users (id);"
+                 , "CREATE TYPE t AS ENUM ('a');"
+                 , "ALTER TABLE users DROP COLUMN id;"
+                 , "DROP TABLE users;"
+                 , "COMMENT ON TABLE users IS 'a';"
+                 , "COMMENT ON COLUMN users.id IS 'a';"
+                 ]
+                    |> List.map (\sql -> testSplit sql [ "CREATE TABLE users (id int)", sql ] [ [ "CREATE TABLE users (id int);" ], [ sql ] ])
+                )
+            , describe "statements after a blank line"
+                ([ "CREATE SCHEMA app;"
+                 , "ALTER TYPE t ADD VALUE 'b';"
+                 , "COMMENT ON SCHEMA app IS 'a';"
+                 , "INSERT INTO users VALUES (1);"
+                 , "INSERT OR IGNORE INTO users VALUES (1);"
+                 , "DROP VIEW v;"
+                 , "GRANT SELECT ON users TO admin;"
+                 , "REVOKE SELECT ON users FROM admin;"
+                 ]
+                    |> List.map (\sql -> testSplit sql [ "CREATE TABLE users (id int)", "", sql ] [ [ "CREATE TABLE users (id int);" ], [ sql ] ])
+                )
+            , testSplit "definitions inside a list"
+                [ "CREATE TABLE users (id int PRIMARY KEY USING INDEX (", "  CREATE UNIQUE INDEX i ON users (id)));", "GRANT CREATE SESSION,", "  CREATE TABLE,", "  CREATE VIEW", "TO admin;" ]
+                [ [ "CREATE TABLE users (id int PRIMARY KEY USING INDEX (", "CREATE UNIQUE INDEX i ON users (id)));" ], [ "GRANT CREATE SESSION,", "CREATE TABLE,", "CREATE VIEW", "TO admin;" ] ]
+            , testSplit "column named like a definition"
+                [ "CREATE TABLE users (", "  id int,", "  -- comment", "  alter integer,", "", "  create timestamp", ");" ]
+                [ [ "CREATE TABLE users (", "id int,", "alter integer,", "create timestamp", ");" ] ]
+            , testSplit "alter column after a blank line"
+                [ "ALTER TABLE users", "", "  ALTER COLUMN id SET DEFAULT 1;" ]
+                [ [ "ALTER TABLE users", "ALTER COLUMN id SET DEFAULT 1;" ] ]
+            , testSplit "transaction and declare"
+                [ "BEGIN TRANSACTION", "CREATE TABLE users (id int)", "DECLARE @x int", "CREATE TABLE posts (id int);" ]
+                [ [ "BEGIN TRANSACTION;" ], [ "CREATE TABLE users (id int)", "DECLARE @x int;" ], [ "CREATE TABLE posts (id int);" ] ]
             , testSplit "create table statements"
                 [ "CREATE TABLE users (id int)", "CREATE TABLE posts (id int)" ]
                 [ [ "CREATE TABLE users (id int);" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "lowercase go separator"
+                [ "create table users (id int)", "go", "create procedure p as select 1", "go", "create table posts (", "  use text,", "  go text", ");" ]
+                [ [ "create table users (id int);" ], [ "create procedure p as select 1;" ], [ "create table posts (", "use text,", "go text", ");" ] ]
+            , testSplit "slash separator"
+                [ "CREATE TABLE users (id int)", "/", "CREATE OR REPLACE TRIGGER t BEFORE INSERT ON users", "BEGIN", "  NULL;", "END;", "/", "CREATE TABLE posts (id int);" ]
+                [ [ "CREATE TABLE users (id int);" ], [ "CREATE OR REPLACE TRIGGER t BEFORE INSERT ON users", "BEGIN", "NULL;", "END;" ], [ "CREATE TABLE posts (id int);" ] ]
             , testSplit "GO separator"
                 [ "USE app", "GO", "SET ANSI_NULLS ON", "GO", "/****** Object:  Table ******/", "CREATE TABLE [users] (", "  [id] int", ") ON [PRIMARY]", "GO", "CREATE TABLE [posts] ([id] int);" ]
                 [ [ "SET ANSI_NULLS ON;" ], [ "CREATE TABLE [users] (", "[id] int", ") ON [PRIMARY];" ], [ "CREATE TABLE [posts] ([id] int);" ] ]
@@ -65,6 +116,15 @@ suite =
             , testSplit "backslash escapes"
                 [ "INSERT INTO users VALUES ('it\\'s -- a', 'b');", "INSERT INTO users VALUES ('a\\'); -- it's", "CREATE TABLE posts (id int);" ]
                 [ [ "INSERT INTO users VALUES ('it\\'s -- a', 'b');" ], [ "INSERT INTO users VALUES ('a\\');" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "backslash escapes on several lines"
+                [ "INSERT INTO users VALUES ('it\\'s", "  an other\\'s -- a;", "b');", "INSERT INTO users VALUES ('a", "C:\\');", "CREATE TABLE posts (id int);" ]
+                [ [ "INSERT INTO users VALUES ('it\\'s", "an other\\'s -- a;", "b');" ], [ "INSERT INTO users VALUES ('a", "C:\\');" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "trailing # comments"
+                [ "CREATE TABLE users (", "  id int, # it's the id", "  name text DEFAULT 'a; # b'", ");", "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1; # begin the loop", "END; # end", "CREATE TABLE posts (id int);" ]
+                [ [ "CREATE TABLE users (", "id int,", "name text DEFAULT 'a; # b'", ");" ], [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;", "END;" ], [ "CREATE TABLE posts (id int);" ] ]
+            , testSplit "quote in a trailing # comment"
+                [ "CREATE TABLE users (", "  id int # it's the id", ");", "INSERT INTO users VALUES (1);", "CREATE TABLE posts (name text DEFAULT ' ');" ]
+                [ [ "CREATE TABLE users (", "id int # it's the id", ");" ], [ "INSERT INTO users VALUES (1);" ], [ "CREATE TABLE posts (name text DEFAULT ' ');" ] ]
             , testSplit "orphan quotes stay on their line"
                 [ "db.users's;", "CREATE TABLE posts (id int, name text DEFAULT 'a');", "CREATE TABLE \"tags (id int);", "CREATE TABLE tags (id int);" ]
                 [ [ "db.users's;" ], [ "CREATE TABLE posts (id int, name text DEFAULT 'a');" ], [ "CREATE TABLE \"tags (id int);" ], [ "CREATE TABLE tags (id int);" ] ]
@@ -101,6 +161,24 @@ suite =
             , testSplit "body without end"
                 [ "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1;", "", "CREATE TABLE users (id int);" ]
                 [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "other MySQL delimiters"
+                [ "DELIMITER ;;", "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1;", "END ;;", "DELIMITER //", "CREATE PROCEDURE q() SELECT 1", "//", "DELIMITER ;", "CREATE TABLE users (id int);" ]
+                [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;", "END;" ], [ "CREATE PROCEDURE q() SELECT 1;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "MySQL delimiter without reset"
+                [ "DELIMITER $$", "CREATE PROCEDURE p()", "BEGIN", "  SELECT 1;", "END$$", "CREATE TABLE users (id int);", "INSERT INTO users VALUES (1);", "CREATE TYPE t AS ENUM ('a');" ]
+                [ [ "CREATE PROCEDURE p()", "BEGIN", "SELECT 1;", "END;" ], [ "CREATE TABLE users (id int);" ], [ "INSERT INTO users VALUES (1);" ], [ "CREATE TYPE t AS ENUM ('a');" ] ]
+            , testSplit "columns named delimiter"
+                [ "CREATE TABLE users (", "  delimiter text,", "  delimiter VARCHAR(5),", "  delimiter [nvarchar](5),", "  delimiter \"char\",", "  delimiter", "  text", ");", "INSERT INTO users VALUES (1);" ]
+                [ [ "CREATE TABLE users (", "delimiter text,", "delimiter VARCHAR(5),", "delimiter [nvarchar](5),", "delimiter \"char\",", "delimiter", "text", ");" ], [ "INSERT INTO users VALUES (1);" ] ]
+            , testSplit "parameters named like a block"
+                [ "ALTER FUNCTION f(begin date, x numeric(3,2)) OWNER TO me;", "CREATE TABLE users (id int);" ]
+                [ [ "ALTER FUNCTION f(begin date, x numeric(3,2)) OWNER TO me;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "anonymous block"
+                [ "BEGIN", "  CASE a WHEN 1 THEN", "    SELECT 1;", "  END CASE;", "  SELECT 2;", "END;", "CREATE TABLE users (id int);" ]
+                [ [ "BEGIN", "CASE a WHEN 1 THEN", "SELECT 1;", "END CASE;", "SELECT 2;", "END;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "unclosed dollar quotes"
+                [ "CREATE FUNCTION f() AS $$ SELECT 1;", "CREATE TABLE users (id int);" ]
+                [ [ "CREATE FUNCTION f() AS $$ SELECT 1;" ], [ "CREATE TABLE users (id int);" ] ]
             , testSplit "transactions and columns are not blocks"
                 [ "BEGIN;", "CREATE TABLE users (", "  end timestamp,", "  begin timestamp", ");", "BEGIN TRANSACTION;", "CREATE TABLE posts (id int);", "END;" ]
                 [ [ "BEGIN;" ], [ "CREATE TABLE users (", "end timestamp,", "begin timestamp", ");" ], [ "BEGIN TRANSACTION;" ], [ "CREATE TABLE posts (id int);" ], [ "END;" ] ]
@@ -109,10 +187,25 @@ suite =
             [ testSplit "meta-commands"
                 [ "\\restrict abc", "", "SET a = 1;", "\\unrestrict abc", "\\connect app", "\\restrict abc", "CREATE TABLE users (id int);", "\\unrestrict abc" ]
                 [ [ "SET a = 1;" ], [ "CREATE TABLE users (id int);" ] ]
+            , testSplit "meta-commands after a statement without semicolon"
+                [ "CREATE TABLE users (id int)", "\\d users", "SELECT 1", "\\! ls", "\\?", "INSERT INTO users VALUES (1);" ]
+                [ [ "CREATE TABLE users (id int);" ], [ "SELECT 1;" ], [ "INSERT INTO users VALUES (1);" ] ]
+            , testSplit "COPY without end"
+                [ "COPY users (id) FROM stdin;", "CREATE TABLE posts (id int);" ]
+                [ [ "COPY users (id) FROM stdin;" ], [ "CREATE TABLE posts (id int);" ] ]
             , testSplit "COPY data"
                 [ "COPY users (id, name) FROM stdin;", "1\tit's", "2\tCREATE TABLE a;", "\\.", "", "CREATE TABLE posts (id int);" ]
                 [ [ "COPY users (id, name) FROM stdin;" ], [ "CREATE TABLE posts (id int);" ] ]
             ]
+        , test "line numbers"
+            (\_ ->
+                [ "-- comment", "CREATE TABLE users (", "", "  /* a", "  b */ id int", ");", "", "CREATE TABLE posts (id int)" ]
+                    |> String.join "\n"
+                    |> splitLines
+                    |> buildStatements
+                    |> List.map (Nel.toList >> List.map .index)
+                    |> Expect.equal [ [ 1, 4, 5 ], [ 7 ] ]
+            )
         ]
 
 
