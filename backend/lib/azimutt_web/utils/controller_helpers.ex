@@ -5,6 +5,7 @@ defmodule AzimuttWeb.Utils.ControllerHelpers do
   alias Azimutt.Organizations
   alias Azimutt.Organizations.Organization
   alias Azimutt.Organizations.OrganizationPlan
+  alias Azimutt.Utils.Uuid
 
   def for_owners(conn, %Organization{} = organization, %User{} = current_user, exec) do
     if Organizations.owner?(organization, current_user) do
@@ -30,6 +31,13 @@ defmodule AzimuttWeb.Utils.ControllerHelpers do
     else
       response_html(conn, organization, "#{feature.name} not supported in #{plan.name} plan.")
     end
+  end
+
+  @doc "Plug answering not found for an invalid id, an exception from the query would have the invitation link in its message."
+  def check_invitation_id(conn, _opts) do
+    if Uuid.valid?(conn.params["invitation_id"]),
+      do: conn,
+      else: conn |> AzimuttWeb.FallbackController.call({:error, :not_found}) |> halt()
   end
 
   def registration_disabled_message,

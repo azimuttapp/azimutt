@@ -40,4 +40,26 @@ defmodule AzimuttWeb.OrganizationInvitationControllerTest do
       assert html_response(conn, 200) =~ "Add team members"
     end
   end
+
+  test "an invalid invitation id is not found", %{conn: conn, user: user} do
+    organization = organization_fixture(user)
+    # ex: a link copied with the dot ending the sentence
+    id = "#{organization_invitation_id(organization, user)}."
+    assert conn |> get("/invitations/#{id}") |> html_response(404) =~ "Page not found"
+    assert conn |> patch("/invitations/#{id}/accept") |> html_response(404) =~ "Page not found"
+    assert conn |> patch("/invitations/#{id}/refuse") |> html_response(404) =~ "Page not found"
+    assert conn |> patch("/organizations/#{organization.id}/members/#{id}/cancel") |> html_response(404) =~ "Page not found"
+  end
+
+  test "a valid invitation is found", %{conn: conn, user: user} do
+    id = user |> organization_fixture() |> organization_invitation_id(user)
+    assert conn |> get("/invitations/#{id}") |> html_response(200) =~ "You've been invited"
+  end
+
+  defp organization_invitation_id(organization, user) do
+    # the onboarding redirects every page
+    user |> Ecto.Changeset.change(onboarding: nil) |> Azimutt.Repo.update!()
+    {:ok, invitation} = Azimutt.Organizations.create_organization_invitation(%{sent_to: "invited@acme.test"}, &"/invitations/#{&1}", organization.id, user, DateTime.utc_now())
+    invitation.id
+  end
 end

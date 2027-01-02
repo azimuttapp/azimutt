@@ -2,7 +2,9 @@ defmodule AzimuttWeb.OrganizationInvitationController do
   require Logger
   use AzimuttWeb, :controller
   alias Azimutt.Organizations
+  import AzimuttWeb.Utils.ControllerHelpers, only: [check_invitation_id: 2]
   action_fallback(AzimuttWeb.FallbackController)
+  plug(:check_invitation_id)
 
   def show(conn, %{"invitation_id" => invitation_id}) do
     {now, current_user} = {DateTime.utc_now(), conn.assigns.current_user}
