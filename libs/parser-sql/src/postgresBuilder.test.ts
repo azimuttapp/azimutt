@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {removeFieldsDeep} from "@azimutt/utils";
 import {Database, Entity, parseJsonDatabase, ParserError, ParserResult} from "@azimutt/models";
 import {SelectInnerAst} from "./postgresAst";

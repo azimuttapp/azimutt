@@ -90,9 +90,8 @@ config :azimutt, :phoenix_swagger,
   swagger_files: %{
     "priv/static/swagger.json" => [
       # phoenix routes will be converted to swagger paths
-      router: AzimuttWeb.Router,
-      # (optional) endpoint config used to set host, port and https schemes.
-      endpoint: AzimuttWeb.Endpoint
+      router: AzimuttWeb.Router
+      # no `endpoint` here: it would set the host at build time, without it Swagger UI calls the server displaying the page
     ]
   }
 

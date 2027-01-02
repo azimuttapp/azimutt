@@ -72,7 +72,7 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
         doc: undefined,
         stats: removeUndefined({
             name: projectId,
-            kind: DatabaseKind.Enum.bigquery,
+            kind: DatabaseKind.enum.bigquery,
             version: undefined,
             size: undefined,
         }),

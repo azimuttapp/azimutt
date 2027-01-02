@@ -93,7 +93,7 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
         doc: undefined,
         stats: removeUndefined({
             name: conn.url.db || database.DATABASE,
-            kind: DatabaseKind.Enum.oracle,
+            kind: DatabaseKind.enum.oracle,
             version: database.VERSION,
             size: database.BYTES,
         }),

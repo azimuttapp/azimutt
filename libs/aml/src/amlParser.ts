@@ -121,6 +121,9 @@ const allTokens: TokenType[] = [WhiteSpace, NewLine, ...charTokens, ...keywordTo
 const defaultPos: number = -1 // used when error position is undefined
 
 class AmlParser extends EmbeddedActionsParser {
+    // chevrotain infers the union of all the alternatives, keep them untyped as the type of each rule is declared
+    protected override OR(alternatives: any): any { return super.OR(alternatives) }
+
     // top level
     statementsRule: () => StatementsAst
     // statements

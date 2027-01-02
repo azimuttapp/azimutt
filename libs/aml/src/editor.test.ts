@@ -1,4 +1,4 @@
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {removeFieldsDeep} from "@azimutt/utils";
 import {Entity, TokenPosition} from "@azimutt/models";
 import {AmlAst, IdentifierAst} from "./amlAst";

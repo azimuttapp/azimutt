@@ -1,4 +1,4 @@
-import {describe, expect, test} from "@jest/globals";
+import {describe, expect, test} from "vitest";
 import {parseSelect, parseSelectField, parseSelectJoin, parseSelectTable} from "./select";
 
 describe('parseSelect', () => {

@@ -37,12 +37,7 @@ FROM --platform=linux/amd64 ${BUILDER_IMAGE} as builder
 
 # install build dependencies
 RUN apt-get update -y && apt-get install -y build-essential git curl wget && apt-get clean && rm -f /var/lib/apt/lists/*_*
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs
-RUN npm install -g npm@9.8.1
-RUN wget -O - 'https://github.com/elm/compiler/releases/download/0.19.1/binary-for-linux-64-bit.gz' | gunzip -c >/usr/local/bin/elm
-
-# make the elm compiler executable
-RUN chmod +x /usr/local/bin/elm
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && apt-get install -y nodejs
 
 # prepare build dir
 WORKDIR /app
@@ -80,7 +75,7 @@ COPY pnpm-lock.yaml .
 COPY libs/ libs
 COPY frontend/ frontend
 
-RUN npm install -g pnpm@9.5.0
+RUN npm install -g pnpm@12.30.1
 RUN npm run build:docker
 
 # Compile the release

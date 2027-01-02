@@ -34,7 +34,7 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
         doc: undefined,
         stats: removeUndefined({
             name: conn.url.db,
-            kind: DatabaseKind.Enum.mongodb,
+            kind: DatabaseKind.enum.mongodb,
             version: undefined,
             size: undefined,
         }),

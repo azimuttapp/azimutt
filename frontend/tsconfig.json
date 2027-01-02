@@ -1,12 +1,13 @@
 {
   "compilerOptions": {
-    "module": "AMD",
-    "moduleResolution": "node",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "lib": ["ES2021", "DOM"],
+    "types": ["jest", "node"],
     "target": "ES2021",
     "rootDir": "./ts-src",
+    "paths": {"jiff": ["./ts-src/typings/jiff"]},
     "typeRoots": ["./ts-src/typings", "./node_modules/@types"],
-    "outFile": "./public/script.js",
     "esModuleInterop": true,
     "sourceMap": true,
     "forceConsistentCasingInFileNames": true,

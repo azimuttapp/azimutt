@@ -25,7 +25,7 @@ export async function aesDecrypt(key: string, secret: string): Promise<string> {
 
 // key should be 32 char
 function aesImportKey(key: string, strict: boolean = true): Promise<CryptoKey> {
-    let keyBuffer: Uint8Array
+    let keyBuffer: Uint8Array<ArrayBuffer>
     if (strict) {
         keyBuffer = new TextEncoder().encode(key)
     } else {

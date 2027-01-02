@@ -64,7 +64,8 @@ defmodule AzimuttWeb.UserOauthController do
     end
     |> case do
       {:ok, user} ->
-        conn |> warn_password_removed(previous, user) |> UserAuth.login_user_and_redirect(user, provider)
+        # no "Remember me" checkbox with GitHub, so always keep users logged in
+        conn |> warn_password_removed(previous, user) |> UserAuth.login_user_and_redirect(user, provider, %{"remember_me" => "true"})
 
       # registration failed: show the actual reason instead of crashing (ex: Stripe customer creation failing)
       {:error, err} ->

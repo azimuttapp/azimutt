@@ -12,7 +12,7 @@ export const DatabaseUrlParsed = z.object({
     host: z.string().optional(),
     port: z.number().optional(),
     db: z.string().optional(),
-    options: z.record(z.string()).optional(),
+    options: z.record(z.string(), z.string()).optional(),
 }).strict()
 export type DatabaseUrlParsed = z.infer<typeof DatabaseUrlParsed>
 

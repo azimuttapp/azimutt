@@ -1,5 +1,3 @@
-import * as Sentry from "@sentry/browser";
-import {BrowserTracing} from "@sentry/tracing";
 import cytoscape, {ElementDefinition, LayoutOptions, NodeSingular} from "cytoscape";
 import avsdf from "cytoscape-avsdf";
 import dagre from "cytoscape-dagre";
@@ -43,6 +41,7 @@ import {
 import {generateAml, parseAml} from "@azimutt/aml";
 import {parsePrisma} from "@azimutt/parser-prisma";
 import {Dialect, HtmlId, Platform, ToastLevel, ViewPosition} from "./types/basics";
+import {initSentry} from "./utils/sentry";
 import * as Uuid from "./types/uuid";
 import {
     CreateProject,
@@ -695,28 +694,6 @@ document.addEventListener('keyup', (e: KeyboardEvent) => {
     keyupHoldKey(e)
 })
 
-// they can have database urls with credentials
-function removeUrlParams<T extends Sentry.Event>(event: T): T {
-    const clean = (url: unknown): unknown => typeof url === 'string' ? url.split(/[?#]/)[0] : url
-    if (event.request?.url) event.request.url = clean(event.request.url) as string
-    // error messages can have the database url
-    const hide = (text: string | undefined): string | undefined => text?.replace(/(:\/\/|%3A%2F%2F)[^/?#\s"]{1,120}?(:|%3A)[^\s"]{1,200}(@|%40)/gi, '$1***@')
-    event.message = hide(event.message)
-    event.exception?.values?.forEach(e => e.value = hide(e.value))
-    event.breadcrumbs?.forEach(b => b.message = hide(b.message))
-    event.breadcrumbs?.forEach(({data}) => data && ['url', 'from', 'to'].filter(k => k in data).forEach(k => data[k] = clean(data[k])))
-    return event
-}
-
-if (window.sentry_frontend_dsn) {
-    Sentry.init({
-        dsn: window.sentry_frontend_dsn,
-        integrations: [new BrowserTracing()],
-        tracesSampleRate: 1.0,
-        ignoreErrors: ['Non-Error promise rejection captured'],
-        beforeSend: removeUrlParams,
-        beforeSendTransaction: removeUrlParams
-    })
-}
+if (window.sentry_frontend_dsn) initSentry(window.sentry_frontend_dsn)
 
 loadPolyfills()

@@ -105,7 +105,7 @@ function getDatabaseSchema(params: DbSchemaParams, res: FastifyReply): Promise<S
 }
 
 function queryDatabase(params: DbQueryParams, res: FastifyReply): Promise<QueryResponse | FastifyReply> {
-    return withConnector(params.url, res, (url, conn) => conn.execute(buildApp(params.user), url, params.query, [], {logger}).then(queryResultsToLegacy))
+    return withConnector(params.url, res, (url, conn) => conn.execute(buildApp(params.user), url, params.query, [], {logger}).then(r => queryResultsToLegacy(r) as QueryResponse))
 }
 
 function getTableStats(params: DbTableStatsParams, res: FastifyReply): Promise<TableStatsResponse | FastifyReply> {
