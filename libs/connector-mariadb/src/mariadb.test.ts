@@ -1,6 +1,6 @@
 import {describe, expect, test} from "@jest/globals";
 import {ConnectorSchemaOpts, DatabaseUrlParsed, parseDatabaseUrl} from "@azimutt/models";
-import {connect} from "./connect";
+import {Conn, connect} from "./connect";
 import {getChecks, getConstraintColumns, getSchema} from "./mariadb";
 import {application, logger} from "./constants.test";
 
@@ -23,5 +23,23 @@ describe('mariadb', () => {
         const checks = await connect(application, url, getChecks(opts), opts)
         console.log(`${checks.length} checks`, checks)
         expect(checks.length).toEqual(4)
+    })
+
+    test('getChecks matches the table, and is empty when check constraints are not available', async () => {
+        const checksQuery = async (available: boolean): Promise<string> => {
+            const queries: string[] = []
+            await getChecks(opts)({
+                url,
+                query: async (sql: string, parameters: any[] = [], name?: string): Promise<any[]> => {
+                    if (name === 'hasCheckConstraints') return available ? [{column_name: 'TABLE_NAME'}] : []
+                    queries.push(sql)
+                    return []
+                },
+                queryArrayMode: async () => ({fields: [], rows: []})
+            } as Conn)
+            return queries.join('\n')
+        }
+        expect(await checksQuery(true)).toContain('ch.TABLE_NAME = c.TABLE_NAME')
+        expect(await checksQuery(false)).toEqual('')
     })
 })
