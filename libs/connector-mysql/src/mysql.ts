@@ -101,6 +101,15 @@ export const getSchema = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
 const toEntityId = <T extends { table_schema: string, table_name: string }>(value: T): EntityId => entityRefToId({schema: value.table_schema, entity: value.table_name})
 const groupByEntity = <T extends { table_schema: string, table_name: string }>(values: T[]): Record<EntityId, T[]> => groupBy(values, toEntityId)
 
+// some columns of `information_schema` depend on the MySQL version, and MariaDB can also be used with a `mysql://` url
+const hasSystemColumn = (table: string, column: string) => async (conn: Conn): Promise<boolean> => {
+    const rows = await conn.query<{ column_name: string }>(
+        `SELECT COLUMN_NAME AS column_name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = ? AND COLUMN_NAME = ?;`,
+        [table, column], 'hasSystemColumn'
+    )
+    return rows.length > 0
+}
+
 export type RawTable = {
     table_schema: string
     table_name: string
@@ -243,6 +252,8 @@ export const getConstraintColumns = (opts: ConnectorSchemaOpts) => async (conn: 
     // https://dev.mysql.com/doc/refman/en/information-schema-key-column-usage-table.html
     // https://dev.mysql.com/doc/refman/en/information-schema-table-constraints-table.html
     // https://dev.mysql.com/doc/refman/en/information-schema-statistics-table.html
+    // `EXPRESSION` was added in MySQL 8.0.13 and does not exist in MariaDB
+    const hasExpression = await hasSystemColumn('STATISTICS', 'EXPRESSION')(conn).catch(handleError(`Failed to get constraints`, false, opts))
     return conn.query<RawConstraintColumn>(
         `SELECT c.CONSTRAINT_NAME          AS constraint_name
               , c.CONSTRAINT_TYPE          AS constraint_type
@@ -259,12 +270,12 @@ export const getConstraintColumns = (opts: ConnectorSchemaOpts) => async (conn: 
          WHERE c.CONSTRAINT_TYPE != 'CHECK' AND ${scopeWhere({schema: 'c.TABLE_SCHEMA', entity: 'c.TABLE_NAME'}, opts)}
          UNION
          SELECT i.INDEX_NAME   AS constraint_name
-              , "INDEX"        AS constraint_type
+              , 'INDEX'        AS constraint_type
               , i.TABLE_SCHEMA AS table_schema
               , i.TABLE_NAME   AS table_name
               , i.SEQ_IN_INDEX AS column_index
               , i.COLUMN_NAME  AS column_name
-              , i.EXPRESSION   AS column_expr
+              , ${hasExpression ? 'i.EXPRESSION  ' : 'null          '} AS column_expr
               , null           AS ref_schema
               , null           AS ref_table
               , null           AS ref_column
@@ -334,13 +345,19 @@ export type RawCheck = {
 }
 
 export const getChecks = (opts: ConnectorSchemaOpts) => async (conn: Conn): Promise<RawCheck[]> => {
+    // https://dev.mysql.com/doc/refman/en/information-schema-check-constraints-table.html
+    // added in MySQL 8.0.16, check constraints are ignored by MySQL before
+    const hasChecks = await hasSystemColumn('CHECK_CONSTRAINTS', 'CHECK_CLAUSE')(conn).catch(handleError(`Failed to get checks`, false, opts))
+    if (!hasChecks) return []
+    // check names are unique by table in MariaDB, which has this column, and by schema in MySQL, which doesn't
+    const hasCheckTable = await hasSystemColumn('CHECK_CONSTRAINTS', 'TABLE_NAME')(conn).catch(handleError(`Failed to get checks`, false, opts))
     return conn.query<RawCheck>(
         `SELECT c.CONSTRAINT_NAME AS constraint_name
               , c.TABLE_SCHEMA    AS table_schema
               , c.TABLE_NAME      AS table_name
               , ch.CHECK_CLAUSE   AS definition
          FROM information_schema.TABLE_CONSTRAINTS c
-                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME
+                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME${hasCheckTable ? ' AND ch.TABLE_NAME = c.TABLE_NAME' : ''}
          WHERE c.CONSTRAINT_TYPE = 'CHECK' AND ${scopeWhere({schema: 'c.TABLE_SCHEMA', entity: 'c.TABLE_NAME'}, opts)}
          ORDER BY table_schema, table_name, constraint_name;`, [], 'getChecks'
     ).catch(handleError(`Failed to get checks`, [], opts))
