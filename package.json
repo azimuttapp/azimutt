@@ -35,26 +35,13 @@
     "url": "https://loicknuchel.fr"
   },
   "engines": {
-    "pnpm": "9.5.0"
+    "node": ">=22.22",
+    "pnpm": ">=12.30.1"
   },
-  "packageManager": "pnpm@9.5.0+sha256.dbdf5961c32909fb030595a9daa1dae720162e658609a8f92f2fa99835510ca5",
+  "packageManager": "pnpm@12.30.1",
   "browserslist": [
     "defaults",
     "safari >= 15",
     "ios_saf >= 15"
-  ],
-  "pnpm": {
-    "overrides": {
-      "cmake-js": "8.0.1",
-      "cross-spawn@<6.0.8": "^6.0.10",
-      "http-proxy@1.17.0": "1.18.1",
-      "lodash@4.17.21": "^4.18.1",
-      "postcss-selector-parser@6.0.10": "^6.1.6",
-      "serve-static@1.14.1": "^1.16.3",
-      "tar@^6.0.0": "^7.5.24",
-      "terser@5.3.8": "^5.51.4",
-      "uuid@>=8.0.0 <11.1.1": "11.1.1",
-      "ws@>=7.0.0 <7.5.16": "^7.5.16"
-    }
-  }
+  ]
 }

@@ -24,6 +24,7 @@ jobs:
       matrix:
         elixir: [ '1.18' ]
         otp: [ '27' ]
+        node: [ 22, 26 ] # minimum and target versions
     services:
       db:
         image: postgres:14
@@ -60,12 +61,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9.5.0+sha256.dbdf5961c32909fb030595a9daa1dae720162e658609a8f92f2fa99835510ca5
+          version: 12.30.1
 
       - name: Install Dependencies
         env: # needs env for `mix ecto.setup`
