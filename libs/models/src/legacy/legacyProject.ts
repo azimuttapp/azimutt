@@ -672,7 +672,7 @@ export const LegacyOrganization = z.object({
     slug: LegacyOrganizationSlug,
     name: LegacyOrganizationName,
     plan: LegacyPlan,
-    logo: z.string().url(),
+    logo: z.string(),
     description: z.string().optional(),
     clever_cloud: LegacyCleverCloudResource.optional(),
     heroku: LegacyHerokuResource.optional(),

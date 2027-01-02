@@ -314,7 +314,7 @@ defmodule AzimuttWeb.Router do
       info: %{
         version: "1.0",
         title: "Azimutt API",
-        description: "API Documentation for Azimutt Backend",
+        description: "API Documentation for Azimutt Backend. Requests sent from this page are real: they read and change your data, with the rights of your account.",
         contact: %{
           name: "Azimutt",
           email: Azimutt.config(:contact_email)
