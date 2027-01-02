@@ -60,9 +60,15 @@ describe('mysql', () => {
         const recent: string[] = []
         await getChecks(opts)(fakeConn(['CHECK_CONSTRAINTS.CHECK_CLAUSE'], recent))
         expect(recent).toHaveLength(1)
+        expect(recent[0]).not.toContain('ch.TABLE_NAME')
 
         const old: string[] = []
         expect(await getChecks(opts)(fakeConn([], old))).toEqual([])
         expect(old).toHaveLength(0)
+    })
+    test('getChecks matches the table when available, as MariaDB check names are unique by table', async () => {
+        const queries: string[] = []
+        await getChecks(opts)(fakeConn(['CHECK_CONSTRAINTS.CHECK_CLAUSE', 'CHECK_CONSTRAINTS.TABLE_NAME'], queries))
+        expect(queries[0]).toContain('ch.TABLE_NAME = c.TABLE_NAME')
     })
 })

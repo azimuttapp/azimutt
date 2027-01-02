@@ -349,13 +349,15 @@ export const getChecks = (opts: ConnectorSchemaOpts) => async (conn: Conn): Prom
     // added in MySQL 8.0.16, check constraints are ignored by MySQL before
     const hasChecks = await hasSystemColumn('CHECK_CONSTRAINTS', 'CHECK_CLAUSE')(conn).catch(handleError(`Failed to get checks`, false, opts))
     if (!hasChecks) return []
+    // check names are unique by table in MariaDB, which has this column, and by schema in MySQL, which doesn't
+    const hasCheckTable = await hasSystemColumn('CHECK_CONSTRAINTS', 'TABLE_NAME')(conn).catch(handleError(`Failed to get checks`, false, opts))
     return conn.query<RawCheck>(
         `SELECT c.CONSTRAINT_NAME AS constraint_name
               , c.TABLE_SCHEMA    AS table_schema
               , c.TABLE_NAME      AS table_name
               , ch.CHECK_CLAUSE   AS definition
          FROM information_schema.TABLE_CONSTRAINTS c
-                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME
+                  LEFT JOIN information_schema.CHECK_CONSTRAINTS ch ON ch.CONSTRAINT_CATALOG = c.CONSTRAINT_CATALOG AND ch.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND ch.CONSTRAINT_NAME = c.CONSTRAINT_NAME${hasCheckTable ? ' AND ch.TABLE_NAME = c.TABLE_NAME' : ''}
          WHERE c.CONSTRAINT_TYPE = 'CHECK' AND ${scopeWhere({schema: 'c.TABLE_SCHEMA', entity: 'c.TABLE_NAME'}, opts)}
          ORDER BY table_schema, table_name, constraint_name;`, [], 'getChecks'
     ).catch(handleError(`Failed to get checks`, [], opts))
