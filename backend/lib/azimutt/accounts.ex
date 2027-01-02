@@ -74,12 +74,13 @@ defmodule Azimutt.Accounts do
   """
   def registration_open?, do: !Azimutt.config(:disable_registration) || !Repo.exists?(User)
 
-  @doc "`invitation_id` comes from the invitation link: having it proves the access to the invited email."
+  @doc "`invitation_id` comes from the invitation link. It does not prove the access to the email: organization owners can also see the link."
   def register_password_user(attrs, attribution, now, invitation_id \\ nil) do
     %User{}
     |> User.password_creation_changeset(attrs |> with_data(attribution), now)
     |> register_user("password", fn ->
-      Organizations.get_pending_invitation(invitation_id, now) |> Result.exists(fn i -> i.sent_to == attrs[:email] end)
+      ids = Organizations.lock_pending_invitations(attrs[:email], now)
+      if(invitation_id in ids, do: ids, else: [])
     end)
   end
 
@@ -87,24 +88,24 @@ defmodule Azimutt.Accounts do
     %User{}
     |> User.github_creation_changeset(user_attrs |> with_data(attribution), now)
     # without the invitation link, the email has to be verified by GitHub
-    |> register_user("github", fn -> user_attrs[:confirmed_at] != nil && Organizations.has_pending_invitation?(user_attrs[:email], now) end)
+    |> register_user("github", fn -> if(user_attrs[:confirmed_at], do: Organizations.lock_pending_invitations(user_attrs[:email], now), else: []) end)
     |> Result.tap(fn user -> create_profile(user, profile_attrs) end)
   end
 
   def register_clever_cloud_user(attrs, attribution, now) do
     %User{}
     |> User.clever_cloud_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("clever_cloud", &never_invited/0)
+    |> register_user("clever_cloud", &no_invitation/0)
   end
 
   def register_heroku_user(attrs, attribution, now) do
     %User{}
     |> User.heroku_creation_changeset(attrs |> with_data(attribution), now)
-    |> register_user("heroku", &never_invited/0)
+    |> register_user("heroku", &no_invitation/0)
   end
 
   # add-ons SSO don't sign the email, so an invitation can't be trusted
-  defp never_invited, do: false
+  defp no_invitation, do: []
 
   defp with_data(attrs, attribution) do
     if attribution do
@@ -118,11 +119,12 @@ defmodule Azimutt.Accounts do
     end
   end
 
-  # every account creation goes through here, `invited?` is called only when the registration is disabled
-  defp register_user(changeset, method, invited?) do
+  # every account creation goes through here, `get_invitations` is called only when the registration is disabled
+  defp register_user(changeset, method, get_invitations) do
     Ecto.Multi.new()
-    |> Ecto.Multi.run(:registration, fn _repo, _changes -> check_registration(invited?) end)
+    |> Ecto.Multi.run(:registration, fn _repo, _changes -> check_registration(get_invitations) end)
     |> Ecto.Multi.insert(:user, fn _changes -> changeset end)
+    |> Ecto.Multi.run(:invitations, fn _repo, %{registration: ids, user: user} -> {:ok, if(ids != [], do: Organizations.set_invitations_user(ids, user))} end)
     |> Ecto.Multi.run(:organization, fn _repo, %{user: user} -> Organizations.create_personal_organization(user) end)
     |> Repo.transaction()
     |> case do
@@ -150,12 +152,13 @@ defmodule Azimutt.Accounts do
     end
   end
 
-  defp check_registration(invited?) do
-    cond do
-      !Azimutt.config(:disable_registration) -> {:ok, :open}
-      invited?.() -> {:ok, :invited}
-      first_user?() -> {:ok, :first_user}
-      true -> {:error, :registration_disabled}
+  # returns the ids of the invitations used to register
+  defp check_registration(get_invitations) do
+    if Azimutt.config(:disable_registration) do
+      ids = get_invitations.()
+      if(ids != [] || first_user?(), do: {:ok, ids}, else: {:error, :registration_disabled})
+    else
+      {:ok, []}
     end
   end
 

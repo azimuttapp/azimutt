@@ -10,6 +10,7 @@ defmodule AzimuttWeb.DisableRegistrationTest do
   alias Azimutt.Organizations.Organization
   alias Azimutt.Organizations.OrganizationInvitation
   alias Azimutt.Repo
+  alias Azimutt.Tracking.Event
   alias Azimutt.Utils.Crypto
   alias AzimuttWeb.UserOauthController
 
@@ -44,6 +45,29 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert conn |> register("other@acme.test", invitation.id) |> redirected_to() == "/home"
     end
 
+    test "invitation links are not tracked", %{conn: conn} do
+      id = Ecto.UUID.generate()
+
+      for disabled <- [false, true] do
+        set_config(disable_registration: disabled)
+
+        res =
+          conn
+          |> put_req_header("referer", "https://mail.test/?url=https%3A%2F%2Fazimutt.acme.test%2Finvitations%2F#{id}")
+          |> get("/invitations/#{id}?utm_source=mail&ref=/register?invitation=#{id}")
+
+        event = Event |> Repo.get_by!(name: "attribution")
+        assert event.details["path"] == "/invitations/:id"
+        assert event.details["utm_source"] == "mail"
+        assert event.details["referer"] =~ "https://mail.test/"
+        refute inspect(event) =~ id
+        refute res |> fetch_cookies(signed: ["_azimutt_web_attribution", "_azimutt_attribution"]) |> Map.get(:cookies) |> inspect() =~ id
+        # still usable after the login
+        assert get_session(res, :user_return_to) =~ "/invitations/#{id}"
+        Repo.delete!(event)
+      end
+    end
+
     test "members page works before the seats are computed, and doesn't change after", %{conn: conn} do
       set_config(organization_default_plan: "pro", instance_plans: ["pro"])
       admin = user_fixture()
@@ -61,6 +85,16 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert conn |> register("bad") |> html_response(200) =~ "must have the @ sign and no spaces"
       assert_raise Phoenix.ActionClauseError, fn -> conn |> post("/register", %{}) end
     end
+  end
+
+  test "invitation links are not sent to Sentry" do
+    id = Ecto.UUID.generate()
+    url = "https://azimutt.acme.test/invitations/#{id}"
+    request = %{method: "GET", url: url, query_string: "invitation=#{id}", headers: %{"referer" => "#{url}?a=b"}, data: %{"invitation_id" => id}, env: %{"PORT" => 80}}
+    event = Azimutt.Tracking.hide_sentry_invitations(%Sentry.Event{request: request})
+    assert event.request.url == "https://azimutt.acme.test/invitations/:id"
+    assert event.request.env == %{"PORT" => 80}
+    refute inspect(event) =~ id
   end
 
   describe "when disabled" do
@@ -146,60 +180,79 @@ defmodule AzimuttWeb.DisableRegistrationTest do
       assert redirected_to(conn) == "/invitations/#{invitation.id}"
     end
 
-    test "expired invitations are not shown as registration links and don't use seats", %{conn: conn} do
-      set_config(organization_default_plan: "team", instance_plans: ["team"])
+    test "the registration link is shown only when it works", %{conn: conn} do
       admin = user_fixture()
       organization = organization_fixture(admin)
-      expired = for _ <- 1..4, do: organization |> invitation_fixture(admin) |> Ecto.Changeset.change(expire_at: DateTime.add(DateTime.utc_now(), -60)) |> Repo.update!()
+      organization |> invitation_fixture(admin) |> Ecto.Changeset.change(expire_at: DateTime.add(DateTime.utc_now(), -60)) |> Repo.update!()
       pending = organization |> invitation_fixture(admin)
-      # the plan is validated on the first call
+      links = fn -> ~r"Link to register: \S+/invitations/(\S+)</p>" |> Regex.scan(conn |> log_in_user(admin) |> get("/organizations/#{organization.id}/members") |> html_response(200)) |> Enum.map(&List.last/1) end
+      assert links.() == [pending.id]
+
+      conn |> register(@invited, pending.id)
+      assert links.() == []
+    end
+
+    test "an invitation allows only one account", %{conn: conn} do
+      admin = user_fixture()
+
+      for create <- [fn invitation -> conn |> register(@invited, invitation.id) end, fn _ -> conn |> github(@invited, uid: 1) end] do
+        invitation = invite(admin)
+        assert create.(invitation) |> redirected_to()
+        user = Repo.get_by(User, email: @invited)
+        user |> Ecto.Changeset.change(email: "changed#{System.unique_integer()}@acme.test") |> Repo.update!()
+        nb_users = length(emails())
+
+        conn |> get("/register?invitation=#{invitation.id}") |> assert_refused()
+        conn |> register(@invited, invitation.id) |> assert_refused()
+        assert conn |> github(@invited, uid: 2) |> Phoenix.Controller.get_flash(:error) =~ @disabled
+        assert length(emails()) == nb_users
+      end
+    end
+
+    test "after registering, the invitation can still be accepted, refused or canceled, even by someone else", %{conn: conn} do
+      admin = user_fixture()
+      now = DateTime.utc_now()
+
+      for {action, field} <- [{"accept", :accepted_at}, {"refuse", :refused_at}] do
+        {user, invitation} = register_invited(conn, admin)
+        conn |> log_in_user(user) |> patch("/invitations/#{invitation.id}/#{action}")
+        assert %{^field => %DateTime{}, answered_by_id: answered_by_id} = Repo.reload!(invitation)
+        assert answered_by_id == user.id
+        user |> Ecto.Changeset.change(email: "#{action}@acme.test") |> Repo.update!()
+      end
+
+      {user, invitation} = register_invited(conn, admin)
+      conn |> log_in_user(admin) |> patch("/organizations/#{invitation.organization_id}/members/#{invitation.id}/cancel")
+      assert %{cancel_at: %DateTime{}, answered_by_id: answered_by_id} = Repo.reload!(invitation)
+      assert answered_by_id == admin.id
+      user |> Ecto.Changeset.change(email: "canceled@acme.test") |> Repo.update!()
+
+      # the invited email now belongs to another user
+      {user, invitation} = register_invited(conn, admin)
+      user |> Ecto.Changeset.change(email: "previous@acme.test") |> Repo.update!()
+      other = admin |> Ecto.Changeset.change(email: @invited) |> Repo.update!()
+      assert {:error, _} = Organizations.accept_organization_invitation(invitation.id, Repo.reload!(user), now)
+      assert {:ok, _} = Organizations.refuse_organization_invitation(invitation.id, other, now)
+    end
+
+    test "with the free plan, people can register before closing the registration", %{conn: conn} do
+      set_config(organization_default_plan: "free", instance_plans: ["free"], disable_registration: false)
+      assert conn |> register("admin@acme.test") |> redirected_to() == "/home"
+      assert conn |> register("colleague@acme.test") |> redirected_to() == "/home"
+
+      set_config(disable_registration: true)
+      conn |> register("late@acme.test") |> assert_refused()
+
+      for email <- ["admin@acme.test", "colleague@acme.test"] do
+        assert conn |> post("/login", user: %{email: email, password: valid_user_password()}) |> redirected_to() == "/home"
+      end
+
+      admin = Repo.get_by(User, email: "admin@acme.test")
+      organization = organization_fixture(admin)
       conn |> log_in_user(admin) |> get("/organizations/#{organization.id}/members")
       html = conn |> log_in_user(admin) |> get("/organizations/#{organization.id}/members") |> html_response(200)
-      assert html =~ pending.id
-      for invitation <- expired, do: refute(html =~ invitation.id)
-      assert html =~ "3 remaining seats"
-      assert html =~ "Send invite"
-    end
-
-    test "an expired invitation can't be accepted, even on the same day", %{conn: conn} do
-      admin = user_fixture()
-      user = user_fixture_invited()
-      assert {"has expired", nil} = accept_expired(conn, admin, user)
-      set_config(disable_registration: false)
-      assert {"Join some name", %DateTime{}} = accept_expired(conn, admin, user)
-    end
-
-    test "the plan limit is checked on the server when inviting people", %{conn: conn} do
-      set_config(instance_plans: ["free", "team"], organization_default_plan: "free")
-      admin = user_fixture()
-      organization = organization_fixture(admin)
-      personal = Repo.get_by(Organization, created_by_id: admin.id, is_personal: true)
-      invite = fn org, email -> conn |> log_in_user(admin) |> post("/organizations/#{org.id}/members", organization_invitation: %{sent_to: email}) end
-      invited = fn -> OrganizationInvitation |> Repo.all() |> Enum.map(& &1.sent_to) |> Enum.sort() end
-
-      assert invite.(organization, "a@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
-
-      set_config(organization_default_plan: "team")
-      team = organization_fixture(admin)
-      assert invite.(personal, "b@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
-      assert invited.() == []
-      for i <- 1..4, do: assert(invite.(team, "#{i}@acme.test") |> Phoenix.Controller.get_flash(:info) =~ "Invited")
-      assert invite.(team, "5@acme.test") |> Phoenix.Controller.get_flash(:error) =~ "can't invite more people"
-      assert length(invited.()) == 4
-
-      # the seats are read again from the database
-      {:ok, team} = Organizations.get_organization(team.id, admin)
-      {:ok, plan} = Organizations.get_organization_plan(team, admin)
-      stale = %{team | members: [], invitations: [], plan_status: "manual", plan_seats: 100}
-      assert {:error, :no_seat_left} = Organizations.create_limited_invitation(%{sent_to: "6@acme.test"}, & &1, stale, plan, admin, DateTime.utc_now())
-      # not a member anymore
-      assert {:error, :not_found} = Organizations.create_limited_invitation(%{sent_to: "6@acme.test"}, & &1, stale, plan, user_fixture_invited(), DateTime.utc_now())
-      # other errors are still shown
-      assert invite.(organization_fixture(admin), "") |> html_response(200) =~ "can&#39;t be blank"
-
-      # not checked by default
-      set_config(disable_registration: false)
-      for org <- [organization, personal, team], do: assert(invite.(org, "c@acme.test") |> Phoenix.Controller.get_flash(:info) =~ "Invited")
+      assert html =~ "Your plan does not allow collaboration"
+      refute html =~ "Send invite"
     end
 
     test "an invitation is only for the invited email, and needs the link", %{conn: conn} do
@@ -297,20 +350,10 @@ defmodule AzimuttWeb.DisableRegistrationTest do
     invitation
   end
 
-  defp user_fixture_invited do
-    set_config(disable_registration: false)
-    user = user_fixture(%{email: @invited})
-    set_config(disable_registration: true)
-    user
-  end
-
-  # returns what the invitation page shows, and when the invitation has been accepted
-  defp accept_expired(conn, admin, user) do
-    # a few microseconds ago, to be on the same day
-    invitation = invite(admin) |> Ecto.Changeset.change(expire_at: DateTime.utc_now()) |> Repo.update!()
-    html = conn |> log_in_user(user) |> get("/invitations/#{invitation.id}") |> html_response(200)
-    conn |> log_in_user(user) |> patch("/invitations/#{invitation.id}/accept")
-    {["has expired", "Join some name"] |> Enum.find(&(html =~ &1)), Repo.reload!(invitation).accepted_at}
+  defp register_invited(conn, admin) do
+    invitation = invite(admin)
+    conn |> register(@invited, invitation.id)
+    {Repo.get_by!(User, email: @invited), invitation}
   end
 
   defp register(conn, email, invitation_id \\ nil) do

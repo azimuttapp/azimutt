@@ -217,7 +217,7 @@ defmodule Azimutt.Tracking do
     create_event(
       name,
       nil,
-      details |> remove_url_params() |> hide_credentials(),
+      details |> remove_url_params() |> hide_credentials() |> hide_invitations(),
       maybe_current_user,
       if(maybe_current_user && Organizations.has_member?(organization_id, maybe_current_user), do: organization_id, else: nil),
       if(Projects.can_access?(project_id, maybe_current_user), do: project_id, else: nil)
@@ -235,6 +235,18 @@ defmodule Azimutt.Tracking do
     do: details |> Map.new(fn {k, v} -> {k, if(is_binary(v), do: Regex.replace(@url_credentials, v, "\\1***@"), else: v)} end)
 
   defp hide_credentials(details), do: details
+
+  @invitation_id ~r"(invitations?(?:/|=|%2F|%3D)|/members/)[0-9a-f-]{36}"i
+  @doc "Invitation links allow to register: never store or send their id to other services."
+  def hide_invitations(value) when is_binary(value), do: Regex.replace(@invitation_id, value, "\\1:id")
+  def hide_invitations(value) when is_struct(value), do: value
+  def hide_invitations(value) when is_map(value), do: value |> Map.new(&hide_invitations/1)
+  def hide_invitations(value) when is_list(value), do: value |> Enum.map(&hide_invitations/1)
+  def hide_invitations({key, _}) when key in ["invitation", "invitation_id"], do: {key, ":id"}
+  def hide_invitations({key, value}), do: {key, hide_invitations(value)}
+  def hide_invitations(value), do: value
+
+  def hide_sentry_invitations(%Sentry.Event{} = event), do: %{event | request: hide_invitations(event.request)}
 
   # `organization_id` and `project_id` are nullable
   # FIXME: make this async "fire & forget"

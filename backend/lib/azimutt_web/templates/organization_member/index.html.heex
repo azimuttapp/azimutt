@@ -96,7 +96,7 @@
                                         <% end %>
                                     </p>
                                     <p class="text-sm font-medium text-gray-500 truncate">Invitation pending</p>
-                                    <%= if Azimutt.config(:disable_registration) do %>
+                                    <%= if Azimutt.config(:disable_registration) && Azimutt.Organizations.registration_invitation?(organization_invitation, DateTime.utc_now()) do %>
                                         <p class="text-xs text-gray-500 break-all">Link to register: <%= Routes.invitation_url(@conn, :show, organization_invitation.id) %></p>
                                     <% end %>
                                 </div>

@@ -35,20 +35,11 @@ defmodule AzimuttWeb.OrganizationMemberController do
       if feature[plan.id] || !invitation_params["role"] do
         build_url = fn invitation_id -> Routes.invitation_url(conn, :show, invitation_id) end
 
-        case Organizations.create_limited_invitation(invitation_params, build_url, organization, plan, current_user, now) do
+        case Organizations.create_organization_invitation(invitation_params, build_url, organization.id, current_user, now) do
           {:ok, invitation} ->
             conn
             |> put_flash(:info, "Invited #{invitation.sent_to} to #{organization.name} 🚀")
             |> redirect(to: Routes.organization_member_path(conn, :index, invitation.organization_id))
-
-          {:error, :no_seat_left} ->
-            conn
-            |> put_flash(:error, "You can't invite more people in #{organization.name} with the #{plan.name} plan.")
-            |> redirect(to: Routes.organization_member_path(conn, :index, organization))
-
-          # deleted or left in the meantime
-          {:error, :not_found} ->
-            {:error, :not_found}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             render_index(conn, organization, plan, changeset)
@@ -132,10 +123,15 @@ defmodule AzimuttWeb.OrganizationMemberController do
   end
 
   defp render_index(conn, organization, plan, changeset) do
+    # TODO: create a `Organizations.get_pending_invitations(organization.id)`
+    organization_invitations =
+      organization.invitations
+      |> Enum.filter(fn invitation -> invitation.accepted_at == nil and invitation.cancel_at == nil and invitation.refused_at == nil end)
+
     render(conn, "index.html",
       organization: organization,
       plan: plan,
-      organization_invitations: Organizations.pending_invitations(organization, DateTime.utc_now()),
+      organization_invitations: organization_invitations,
       organization_invitation_changeset: changeset
     )
   end

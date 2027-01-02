@@ -264,6 +264,7 @@ if System.get_env("SENTRY") == "true" do
   if sentry_backend_dsn do
     config :sentry,
       dsn: sentry_backend_dsn,
+      before_send_event: {Azimutt.Tracking, :hide_sentry_invitations},
       environment_name: config_env(),
       release: Azimutt.config(:version),
       enable_source_code_context: true,

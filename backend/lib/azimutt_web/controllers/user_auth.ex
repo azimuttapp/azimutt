@@ -360,7 +360,7 @@ defmodule AzimuttWeb.UserAuth do
     # (internal referers from self-hosted/local instances are filtered out above). Logged-in users
     # are not traffic sources, so they are skipped entirely.
     if conn.assigns.current_user == nil && map_size(attributes) > 0 && get_attribution(conn) == nil do
-      details = attributes |> Map.put("path", conn.request_path)
+      details = attributes |> Map.put("path", conn.request_path) |> Tracking.hide_invitations()
       event = Tracking.attribution(conn.assigns.current_user, details)
 
       cookie =

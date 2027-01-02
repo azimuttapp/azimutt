@@ -219,7 +219,7 @@ defmodule Azimutt.Organizations do
     |> Repo.one()
   end
 
-  @doc "Get an invitation only if it can still be accepted."
+  @doc "Get an invitation only if it can be used to register."
   def get_pending_invitation(id, now) do
     if is_binary(id) && Uuid.valid?(id) do
       pending_invitations_query(now) |> where([oi], oi.id == ^id) |> Repo.one() |> Result.from_nillable()
@@ -228,14 +228,26 @@ defmodule Azimutt.Organizations do
     end
   end
 
-  def has_pending_invitation?(email, now) when is_binary(email), do: pending_invitations_query(now) |> where([oi], oi.sent_to == ^email) |> Repo.exists?()
-  def has_pending_invitation?(_email, _now), do: false
+  @doc "Ids of the invitations allowing this email to register, locked until the end of the transaction so they can't be used twice."
+  def lock_pending_invitations(email, now) when is_binary(email),
+    do: pending_invitations_query(now) |> where([oi], oi.sent_to == ^email) |> lock([oi], fragment("FOR UPDATE OF ?", oi)) |> select([oi], oi.id) |> Repo.all()
 
+  def lock_pending_invitations(_email, _now), do: []
+
+  @doc "Save who registered with these invitations: they can't be used to register anymore, but can still be accepted or refused."
+  def set_invitations_user(ids, %User{} = user),
+    do: OrganizationInvitation |> where([oi], oi.id in ^ids) |> Repo.update_all(set: [answered_by_id: user.id])
+
+  # `answered_by` is set when the invitation is used to register, or when it's answered
   defp pending_invitations_query(now) do
     OrganizationInvitation
     |> join(:inner, [oi], o in Organization, on: o.id == oi.organization_id and is_nil(o.deleted_at))
-    |> where([oi], oi.expire_at > ^now and is_nil(oi.cancel_at) and is_nil(oi.accepted_at) and is_nil(oi.refused_at))
+    |> where([oi], oi.expire_at > ^now and is_nil(oi.cancel_at) and is_nil(oi.accepted_at) and is_nil(oi.refused_at) and is_nil(oi.answered_by_id))
   end
+
+  @doc "Can this invitation (not answered yet) be used to register?"
+  def registration_invitation?(%OrganizationInvitation{} = invitation, now),
+    do: DateTime.compare(invitation.expire_at, now) == :gt && invitation.answered_by_id == nil
 
   def create_organization_invitation(attrs, url_fun, organization_id, current_user, now) when is_function(url_fun, 1) do
     %OrganizationInvitation{}
@@ -304,7 +316,7 @@ defmodule Azimutt.Organizations do
       invitation.cancel_at != nil -> "already_canceled"
       invitation.accepted_at != nil -> "already_accepted"
       invitation.refused_at != nil -> "already_refused"
-      invitation_expired?(invitation, now) -> "already_expired"
+      Date.compare(invitation.expire_at, now) == :lt -> "already_expired"
       true -> false
     end
   end
@@ -316,50 +328,6 @@ defmodule Azimutt.Organizations do
       Azimutt.features().users[plan.id]
     else
       organization.plan_seats
-    end
-  end
-
-  @doc "Invitations that are not answered. When they are needed to register, expired ones are ignored as they don't work anymore."
-  def pending_invitations(%Organization{} = organization, now) do
-    organization.invitations
-    |> Enum.filter(fn invitation -> invitation.accepted_at == nil and invitation.cancel_at == nil and invitation.refused_at == nil end)
-    |> Enum.reject(fn invitation -> Azimutt.config(:disable_registration) && invitation_expired?(invitation, now) end)
-  end
-
-  @doc """
-  When the registration is disabled, an invitation allows to create an account, so the limits of the plan have to be checked.
-
-  The organization is locked and reloaded: parallel requests (invite or accept) can't exceed the limits, and its seats are up to date.
-  """
-  def create_limited_invitation(attrs, url_fun, %Organization{} = organization, %OrganizationPlan{} = plan, %User{} = current_user, now) do
-    if Azimutt.config(:disable_registration) do
-      Repo.transaction(fn ->
-        Organization |> where([o], o.id == ^organization.id) |> lock("FOR UPDATE") |> Repo.one()
-
-        with {:ok, fresh} <- get_organization(organization.id, current_user),
-             true <- seat_left?(fresh, plan, now) || {:error, :no_seat_left},
-             {:ok, invitation} <- create_organization_invitation(attrs, url_fun, organization.id, current_user, now) do
-          invitation
-        else
-          {:error, err} -> Repo.rollback(err)
-        end
-      end)
-    else
-      create_organization_invitation(attrs, url_fun, organization.id, current_user, now)
-    end
-  end
-
-  defp seat_left?(%Organization{} = organization, %OrganizationPlan{} = plan, now) do
-    seats = allowed_seats(organization, plan)
-    !organization.is_personal && (seats == nil || length(organization.members) + length(pending_invitations(organization, now)) < seats)
-  end
-
-  @doc "Invitations work until the end of their last day, but until the exact time when they are needed to register."
-  def invitation_expired?(%OrganizationInvitation{} = invitation, now) do
-    if Azimutt.config(:disable_registration) do
-      DateTime.compare(invitation.expire_at, now) != :gt
-    else
-      Date.compare(invitation.expire_at, now) == :lt
     end
   end
 

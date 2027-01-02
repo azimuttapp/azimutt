@@ -192,7 +192,9 @@ At least one of authentication methods should be defined:
     - the first account of the instance, so create yours before sharing the url of a new instance
     - people invited to an organization, with the invited email only. They have to open the invitation link, or to login with GitHub using this email (verified on GitHub). `REQUIRE_EMAIL_ENDS_WITH` still applies to them
         - any organization owner can invite people, and any user can create an organization
-        - invitations need a plan with several users (see `ORGANIZATION_DEFAULT_PLAN`, the `free` and `solo` ones have only one)
+        - except with the `enterprise` plan, which has roles, invited people are also owners of the organization, so they can invite others
+        - invitations need a plan with several users: `team` (5), `pro` or `enterprise`. Set it with `ORGANIZATION_DEFAULT_PLAN`, it must also be allowed by your licence, otherwise organizations have the `free` plan
+        - with the `free` or `solo` plan (1 user), keep the registration open while people create their accounts, then set `DISABLE_REGISTRATION=true`
         - without `EMAIL_ADAPTER`, invitations are not sent: owners can copy the invitation link from the organization members page
 - `ORGANIZATION_DEFAULT_PLAN` (optional, values: `free`, `solo`, `team`, `enterprise` or `pro`): define the plan an organization has by default when created
 - `GLOBAL_ORGANIZATION` (optional): an organization id, if set, all new users will be added to this organization

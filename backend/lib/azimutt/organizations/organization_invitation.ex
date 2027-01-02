@@ -14,7 +14,8 @@ defmodule Azimutt.Organizations.OrganizationInvitation do
     belongs_to :created_by, User, source: :created_by
     timestamps(updated_at: false)
     field :cancel_at, :utc_datetime_usec
-    belongs_to :answered_by, User, source: :answered_by
+    # already set when the invitation was used to register, can be replaced by the one answering
+    belongs_to :answered_by, User, source: :answered_by, on_replace: :nilify
     field :refused_at, :utc_datetime_usec
     field :accepted_at, :utc_datetime_usec
   end
