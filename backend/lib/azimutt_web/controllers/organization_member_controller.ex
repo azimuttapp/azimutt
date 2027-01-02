@@ -127,6 +127,8 @@ defmodule AzimuttWeb.OrganizationMemberController do
     organization_invitations =
       organization.invitations
       |> Enum.filter(fn invitation -> invitation.accepted_at == nil and invitation.cancel_at == nil and invitation.refused_at == nil end)
+      # when the registration is disabled, invitations are registration links: expired ones don't work anymore
+      |> Enum.reject(fn invitation -> Azimutt.config(:disable_registration) && DateTime.compare(invitation.expire_at, DateTime.utc_now()) != :gt end)
 
     render(conn, "index.html",
       organization: organization,

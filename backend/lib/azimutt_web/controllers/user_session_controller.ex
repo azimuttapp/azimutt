@@ -27,7 +27,7 @@ defmodule AzimuttWeb.UserSessionController do
     if Accounts.registration_open?() do
       Routes.user_registration_path(conn, :new)
     else
-      with "/invitations/" <> invitation_id <- get_session(conn, :user_return_to),
+      with %URI{path: "/invitations/" <> invitation_id} <- URI.parse(get_session(conn, :user_return_to) || ""),
            {:ok, invitation} <- Organizations.get_pending_invitation(invitation_id, DateTime.utc_now()) do
         Routes.user_registration_path(conn, :new, invitation: invitation.id)
       else

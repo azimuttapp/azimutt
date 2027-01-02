@@ -18,6 +18,8 @@ defmodule AzimuttWeb.DisableRegistrationTest do
   @disabled "Registration is disabled on this instance"
 
   setup do
+    # these tests need an instance without users, but the CI database has the seeds (rolled back after each test, as any change)
+    Repo.query!("TRUNCATE users CASCADE")
     set_config(auth_password: true, skip_public_site: true, skip_onboarding_funnel: true, heroku_sso_salt: @salt, clever_cloud_sso_salt: @salt)
   end
 
@@ -134,6 +136,29 @@ defmodule AzimuttWeb.DisableRegistrationTest do
 
       # the invitation can't be used again
       build_conn() |> get("/register?invitation=#{invitation.id}") |> assert_refused()
+    end
+
+    test "the invitation link can have query parameters", %{conn: conn} do
+      invitation = invite(user_fixture())
+      conn = conn |> get("/invitations/#{invitation.id}?utm_source=mail")
+      assert conn |> get("/login") |> html_response(200) =~ ~s(href="/register?invitation=#{invitation.id}")
+      conn = conn |> post("/register?invitation=#{invitation.id}", user: %{name: "New", email: @invited, password: valid_user_password()})
+      assert redirected_to(conn) == "/invitations/#{invitation.id}"
+    end
+
+    test "expired invitations are not shown as registration links and don't use seats", %{conn: conn} do
+      set_config(organization_default_plan: "team", instance_plans: ["team"])
+      admin = user_fixture()
+      organization = organization_fixture(admin)
+      expired = for _ <- 1..4, do: organization |> invitation_fixture(admin) |> Ecto.Changeset.change(expire_at: DateTime.add(DateTime.utc_now(), -60)) |> Repo.update!()
+      pending = organization |> invitation_fixture(admin)
+      # the plan is validated on the first call
+      conn |> log_in_user(admin) |> get("/organizations/#{organization.id}/members")
+      html = conn |> log_in_user(admin) |> get("/organizations/#{organization.id}/members") |> html_response(200)
+      assert html =~ pending.id
+      for invitation <- expired, do: refute(html =~ invitation.id)
+      assert html =~ "3 remaining seats"
+      assert html =~ "Send invite"
     end
 
     test "an invitation is only for the invited email, and needs the link", %{conn: conn} do
