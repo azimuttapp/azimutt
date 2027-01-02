@@ -57,8 +57,8 @@ function toPlainObject(value: unknown): unknown {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
     if (value instanceof Date || value instanceof Map || value instanceof Set || value instanceof Promise) return value
     const json = 'toJSON' in value && typeof value.toJSON === 'function' ? value.toJSON() : value // same value as the one sent in JSON
-    if (typeof json !== 'object' || json === null) return json
+    if (typeof json !== 'object' || json === null || Array.isArray(json)) return json
     return Object.fromEntries(Object.entries(json).filter(([, v]) => typeof v !== 'function'))
 }
-export const JsValue: z.ZodType<JsValue> = z.lazy(() => z.union([JsValueLiteral, z.array(JsValue), z.preprocess(toPlainObject, z.union([JsValueLiteral, z.record(z.string(), JsValue)]))]))
+export const JsValue: z.ZodType<JsValue> = z.lazy(() => z.union([JsValueLiteral, z.array(JsValue), z.preprocess(toPlainObject, z.union([JsValueLiteral, z.array(JsValue), z.record(z.string(), JsValue)]))]))
 export type JsValue = JsValueLiteral | { [key: string]: JsValue } | JsValue[] // define type explicitly because it's lazy (https://zod.dev/?id=recursive-types)

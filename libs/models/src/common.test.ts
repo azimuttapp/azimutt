@@ -14,6 +14,10 @@ describe('common', () => {
         expect(JsValue.parse(new Date(0))).toEqual(new Date(0))
         expect(JsValue.parse(Infinity)).toEqual(Infinity)
         expect(JsValue.parse([{span: new Interval()}])).toEqual([{span: {days: 1}}])
+        class Collection { // ex: Oracle VARRAY
+            toJSON = () => [1, {a: 2}]
+        }
+        expect(JsValue.parse([{list: new Collection()}])).toEqual([{list: [1, {a: 2}]}])
         expect(JsValue.parse([{_id: new ObjectId()}])).toEqual([{_id: '65a000000000000000000001'}])
         expect(JsValue.safeParse(undefined).success).toEqual(false)
         expect(JsValue.safeParse(new Map()).success).toEqual(false)

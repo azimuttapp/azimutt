@@ -14,8 +14,14 @@ describe('openai', () => {
         expect(JSON.parse(opts?.body as string)).toEqual({model: 'gpt-4o', messages: [{role: 'user', content: 'one'}]})
         expect(opts?.headers).toMatchObject({Authorization: 'Bearer sk-test'})
     })
+    test('retry when the API is overloaded', async () => {
+        const fetch = answer(200, {choices: [{message: {content: 'SELECT 1'}}]}).mockResolvedValueOnce(new Response('{}', {status: 429}))
+        expect(await llm.query('a', 'b')).toEqual('SELECT 1')
+        expect(fetch).toHaveBeenCalledTimes(2)
+    })
     test('error', async () => {
-        answer(401, {error: {message: 'Incorrect API key provided'}})
+        const fetch = answer(401, {error: {message: 'Incorrect API key provided'}})
         await expect(llm.query('a', 'b')).rejects.toThrow('401 Incorrect API key provided')
+        expect(fetch).toHaveBeenCalledTimes(1)
     })
 })
