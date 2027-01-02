@@ -72,7 +72,7 @@ parseCommand statement =
     else if firstLine |> startsWith "CREATE( OR REPLACE)?( MATERIALIZED)? VIEW" then
         statement |> parseView |> Result.map CreateView
 
-    else if firstLine |> startsWith "COMMENT ON (TABLE|VIEW)" then
+    else if firstLine |> startsWith "COMMENT ON (TABLE|VIEW|MATERIALIZED VIEW)" then
         statement |> parseTableComment |> Result.map TableComment
 
     else if firstLine |> startsWith "COMMENT ON COLUMN" then
@@ -93,13 +93,13 @@ parseCommand statement =
     else if firstLine |> startsWith "SELECT" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "INSERT INTO" then
+    else if firstLine |> startsWith "INSERT( OR [A-Z]+| IGNORE)? INTO" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "CREATE DOMAIN" then
+    else if firstLine |> startsWith "(CREATE|ALTER|COMMENT ON) DOMAIN" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "(CREATE|DROP) DATABASE" then
+    else if firstLine |> startsWith "(CREATE|ALTER|DROP|COMMENT ON) DATABASE" then
         Ok (Ignored statement)
 
     else if firstLine |> startsWith "(CREATE|ALTER|DROP|COMMENT ON) SCHEMA" then
@@ -117,7 +117,13 @@ parseCommand statement =
     else if firstLine |> startsWith "(ALTER|DROP|COMMENT ON) TYPE" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "(CREATE( OR REPLACE)?|ALTER) FUNCTION" then
+    else if firstLine |> startsWith "ALTER( MATERIALIZED)? VIEW .* OWNER TO" then
+        Ok (Ignored statement)
+
+    else if firstLine |> SqlSplitter.isRoutine then
+        Ok (Ignored statement)
+
+    else if firstLine |> startsWith "COMMENT ON (FUNCTION|PROCEDURE|AGGREGATE|TRIGGER|EVENT TRIGGER)" then
         Ok (Ignored statement)
 
     else if firstLine |> startsWith "(CREATE|ALTER) OPERATOR" then
@@ -135,19 +141,19 @@ parseCommand statement =
     else if firstLine |> startsWith "(CREATE|ALTER) AGGREGATE" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "(CREATE|COMMENT ON) TRIGGER" then
-        Ok (Ignored statement)
-
-    else if firstLine |> startsWith "CREATE PROCEDURE" then
-        Ok (Ignored statement)
-
     else if firstLine |> startsWith "CREATE RULE" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "CREATE POLICY" then
+    else if firstLine |> startsWith "(CREATE|COMMENT ON) POLICY" then
         Ok (Ignored statement)
 
-    else if firstLine |> startsWith "(CREATE|DROP) PUBLICATION" then
+    else if firstLine |> startsWith "(CREATE|ALTER|DROP) PUBLICATION" then
+        Ok (Ignored statement)
+
+    else if firstLine |> startsWith "(CREATE|ALTER) STATISTICS" then
+        Ok (Ignored statement)
+
+    else if firstLine |> startsWith "COPY" then
         Ok (Ignored statement)
 
     else if firstLine |> startsWith "(CREATE|ALTER|COMMENT ON) TEXT SEARCH (PARSER|TEMPLATE|DICTIONARY|CONFIGURATION)" then

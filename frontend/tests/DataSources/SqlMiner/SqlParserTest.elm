@@ -236,6 +236,35 @@ suite =
             , testStatement ( parseCommand, "ignore GO" )
                 "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;"
                 (Ignored (Nel { index = 0, text = "GO /****** Object:  Schema [api]    Script Date: 6-9-2021 13:53:38 ******/ CREATE SCHEMA [api] ;" } []))
+            , describe "ignored statements"
+                ([ "ALTER VIEW public.v OWNER TO admin;"
+                 , "ALTER MATERIALIZED VIEW public.v OWNER TO admin;"
+                 , "ALTER DATABASE app OWNER TO admin;"
+                 , "COMMENT ON DATABASE app IS 'a';"
+                 , "ALTER PROCEDURE public.p(IN a integer) OWNER TO admin;"
+                 , "COMMENT ON PROCEDURE public.p(IN a integer) IS 'a';"
+                 , "CREATE OR REPLACE PROCEDURE p() AS $$ SELECT 1; $$;"
+                 , "CREATE DEFINER=`root`@`localhost` PROCEDURE p() SELECT 1;"
+                 , "CREATE OR REPLACE FUNCTION f() RETURNS int AS $$ SELECT 1; $$;"
+                 , "COMMENT ON FUNCTION public.f(a text) IS 'a';"
+                 , "COMMENT ON AGGREGATE public.f(integer) IS 'a';"
+                 , "CREATE CONSTRAINT TRIGGER t AFTER INSERT ON users FOR EACH ROW EXECUTE FUNCTION f();"
+                 , "CREATE EVENT TRIGGER t ON ddl_command_start EXECUTE FUNCTION f();"
+                 , "ALTER EVENT TRIGGER t OWNER TO admin;"
+                 , "ALTER DOMAIN public.email OWNER TO admin;"
+                 , "COMMENT ON DOMAIN public.email IS 'a';"
+                 , "COMMENT ON POLICY p ON public.users IS 'a';"
+                 , "ALTER PUBLICATION p ADD TABLE ONLY public.users;"
+                 , "CREATE STATISTICS public.s ON a, b FROM public.users;"
+                 , "ALTER STATISTICS public.s OWNER TO admin;"
+                 , "INSERT OR IGNORE INTO users (id) VALUES (1);"
+                 , "INSERT IGNORE INTO users (id) VALUES (1);"
+                 , "COPY public.users (id) FROM stdin;"
+                 ]
+                    |> List.map (\sql -> testStatement ( parseCommand, sql ) sql (Ignored (Nel { index = 0, text = sql } [])))
+                )
+            , test "don't ignore a view change"
+                (\_ -> Nel { index = 0, text = "ALTER VIEW v AS SELECT id FROM users;" } [] |> parseCommand |> Expect.err)
             ]
         ]
 
